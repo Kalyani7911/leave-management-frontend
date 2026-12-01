@@ -7,7 +7,7 @@ export type Tone = {
 };
 
 const tones: Record<string, Tone> = {
-  Casual: {
+  "Paid Off": {
     bar: "bg-sky-500",
     track: "bg-sky-100",
     soft: "bg-sky-50",
@@ -28,7 +28,7 @@ const tones: Record<string, Tone> = {
     text: "text-amber-700",
     edge: "border-t-amber-500",
   },
-  Sick: {
+  "Medical Reason": {
     bar: "bg-rose-500",
     track: "bg-rose-100",
     soft: "bg-rose-50",

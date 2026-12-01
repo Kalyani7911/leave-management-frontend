@@ -25,30 +25,35 @@ export default function Header() {
     router.push("/login");
   }
 
-  //const links = [{ href: "/", label: "My leave" }];
-    const links = [
-    { href: "/", label: "Dashboard" },
-    { href: "/my-leave", label: "My leave" },
-  ];
-  if (session && (session.role === "MANAGER" || session.role === "HR")) {
-    links.push({ href: "/manager", label: "Approvals" });
-  }
+  const role = session?.role;
+  const links: { href: string; label: string }[] = [];
+  if (role === "HR") links.push({ href: "/hr", label: "HR Dashboard" });
+  links.push({ href: "/", label: role === "HR" ? "My Dashboard" : "Dashboard" });
+  links.push({ href: "/my-leave", label: "Holiday Off" });
+  if (role === "MANAGER") links.push({ href: "/manager", label: "Approvals" });
+  if (role === "HR") links.push({ href: "/import", label: "Import" });
+
+  const headerColor =
+    role === "HR" ? "bg-rose-700" : role === "MANAGER" ? "bg-violet-700" : "bg-brand";
 
   return (
-    <header className="bg-brand text-white">
-      <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-6 py-4">
-        <Link href="/" className="flex items-center gap-3 text-lg font-semibold tracking-tight">
+    <header className={`${headerColor} text-white`}>
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-4">
+        <Link
+          href={role === "HR" ? "/hr" : role === "MANAGER" ? "/manager" : "/"}
+          className="flex items-center gap-3 text-lg font-semibold tracking-tight"
+        >
           <span className="flex gap-1" aria-hidden="true">
             <span className="h-3.5 w-3.5 rounded-sm bg-sky-300" />
             <span className="h-3.5 w-3.5 rounded-sm bg-violet-300" />
             <span className="h-3.5 w-3.5 rounded-sm bg-rose-300" />
           </span>
-          Leave Desk
+          Visdin Time Off Management
         </Link>
 
         {session && (
-          <div className="flex items-center gap-4">
-            <nav className="flex gap-1 text-sm font-medium">
+          <div className="flex flex-wrap items-center gap-4">
+            <nav className="flex flex-wrap gap-1 text-sm font-medium">
               {links.map((l) => (
                 <Link
                   key={l.href}
@@ -65,7 +70,10 @@ export default function Header() {
               <Avatar name={session.name} />
               <div className="hidden text-sm leading-tight sm:block">
                 <div className="font-semibold">{session.name}</div>
-                <div className="text-white/75">{session.role.charAt(0) + session.role.slice(1).toLowerCase()}</div>
+                <div className="text-white/75">
+                  {session.role.charAt(0) + session.role.slice(1).toLowerCase()} ·{" "}
+                  {session.employeeCode}
+                </div>
               </div>
               <button
                 onClick={signOut}

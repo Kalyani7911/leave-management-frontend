@@ -51,6 +51,7 @@ export type Balance = {
 
 export type Leave = {
   id: number;
+  employeeCode: string;
   employeeName: string;
   leaveType: string;
   fromDate: string;
@@ -66,6 +67,18 @@ export type ApplyLeave = {
   fromDate: string;
   toDate: string;
   reason: string;
+};
+
+export type HolidayItem = {
+  id: number;
+  name: string;
+  date: string;
+  choice: "AVAIL" | "NOT_AVAIL" | null;
+};
+
+export type ImportResult = {
+  imported: number;
+  errors: { row: number; message: string }[];
 };
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -106,10 +119,43 @@ export const api = {
     request<Leave[]>(
       `/api/leaves/employee/${employeeId}${year ? `?year=${year}` : ""}`
     ),
+  allLeaves: (year: number, q: string) =>
+    request<Leave[]>(`/api/leaves/all?year=${year}&q=${encodeURIComponent(q)}`),
   pending: (managerId: number | string) =>
     request<Leave[]>(`/api/leaves/pending?managerId=${managerId}`),
   apply: (data: ApplyLeave) =>
     request<Leave>("/api/leaves", { method: "POST", body: JSON.stringify(data) }),
   approve: (id: number) => request<Leave>(`/api/leaves/${id}/approve`, { method: "PUT" }),
   reject: (id: number) => request<Leave>(`/api/leaves/${id}/reject`, { method: "PUT" }),
+  holidays: (year: number) => request<HolidayItem[]>(`/api/holidays?year=${year}`),
+  availHoliday: (id: number) =>
+    request<HolidayItem>(`/api/holidays/${id}/avail`, { method: "PUT" }),
+  notAvailHoliday: (id: number) =>
+    request<HolidayItem>(`/api/holidays/${id}/not-avail`, { method: "PUT" }),
 };
+
+export async function importLeaves(file: File): Promise<ImportResult> {
+  const session = getSession();
+  const form = new FormData();
+  form.append("file", file);
+
+  const res = await fetch(BASE + "/api/leaves/import", {
+    method: "POST",
+    headers: session ? { Authorization: `Bearer ${session.token}` } : {},
+    body: form,
+  });
+  const body = await res.json().catch(() => null);
+
+  if (res.status === 401) {
+    clearSession();
+    window.location.href = "/login";
+    throw new Error("Your session has expired. Please sign in again.");
+  }
+  if (res.status === 403) {
+    throw new Error("Only HR can import leave records.");
+  }
+  if (!res.ok) {
+    throw new Error(body?.message || "Upload failed");
+  }
+  return body as ImportResult;
+}

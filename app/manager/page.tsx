@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, Leave, Session, getSession } from "@/lib/api";
 import { Avatar, leaveTone } from "@/components/ui";
+import RecordsTable from "@/components/RecordsTable";
 
 function formatRange(from: string, to: string) {
   const f = new Date(from + "T00:00:00");
@@ -30,7 +31,7 @@ export default function ManagerPage() {
     const current = getSession();
     if (!current) return;
     setSession(current);
-    if (current.role === "MANAGER" || current.role === "HR") {
+    if (current.role === "MANAGER") {
       load(current.employeeId);
     }
   }, []);
@@ -42,7 +43,7 @@ export default function ManagerPage() {
     try {
       await api[action](leave.id);
       setMessage(
-        `${action === "approve" ? "Approved" : "Rejected"}: ${leave.employeeName}, ${leave.leaveType} leave.`
+        `${action === "approve" ? "Approved" : "Rejected"}: ${leave.employeeName}, ${leave.leaveType}.`
       );
       await load(session.employeeId);
     } catch (err) {
@@ -54,19 +55,23 @@ export default function ManagerPage() {
     return <p className="text-muted">Loading...</p>;
   }
 
-  if (session.role !== "MANAGER" && session.role !== "HR") {
+  if (session.role !== "MANAGER") {
     return (
       <div className="rounded-xl border border-dashed border-line p-10 text-center text-muted">
-        Approvals are only available to managers and HR.
+        This page is only available to managers.
       </div>
     );
   }
 
   return (
     <div className="space-y-8">
-      <section>
-        <h1 className="text-3xl font-semibold tracking-tight">Approvals</h1>
-        <p className="mt-1 text-muted">Review leave requests from your team.</p>
+      <section className="rounded-xl bg-violet-50 p-6">
+        <div className="text-sm font-semibold text-violet-700">Manager workspace</div>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight">Your team</h1>
+        <p className="mt-1 text-muted">
+          Approve requests from your team and see their leave records. {pending.length} waiting
+          for you.
+        </p>
       </section>
 
       {error && (
@@ -76,13 +81,11 @@ export default function ManagerPage() {
         <p className="rounded-lg bg-approved-bg p-3 text-sm text-approved">{message}</p>
       )}
 
-      {pending.length === 0 && (
+      {pending.length === 0 ? (
         <div className="rounded-xl border border-dashed border-line p-10 text-center text-muted">
           You are all caught up. No requests are waiting for approval.
         </div>
-      )}
-
-      {pending.length > 0 && (
+      ) : (
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">
             {pending.length} {pending.length === 1 ? "request" : "requests"} waiting
@@ -125,6 +128,11 @@ export default function ManagerPage() {
           ))}
         </section>
       )}
+
+      <RecordsTable
+        title="Team leave records"
+        subtitle="Leave records of the people who report to you."
+      />
     </div>
   );
 }

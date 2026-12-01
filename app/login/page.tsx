@@ -41,7 +41,8 @@ export default function LoginPage() {
     try {
       const session = await api.login(employeeCode.trim(), password);
       saveSession(session);
-      router.push(session.role === "MANAGER" ? "/manager" : "/");
+      //router.push(session.role === "MANAGER" ? "/manager" : "/");
+            router.push(session.role === "HR" ? "/hr" : session.role === "MANAGER" ? "/manager" : "/");
     } catch (err) {
       setError((err as Error).message);
     } finally {

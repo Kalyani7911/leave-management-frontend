@@ -2,19 +2,41 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
-import { api, Balance, Leave, LeaveType, Session, getSession } from "@/lib/api";
+import { api, Balance, HolidayItem, Leave, LeaveType, Session, getSession } from "@/lib/api";
 import { Avatar, DayBlocks, StatusBadge, leaveTone } from "@/components/ui";
 
-const REASONS = ["Family function", "Medical", "Personal work", "Travel", "Other"];
+const REASONS: Record<string, string[]> = {
+  "Paid Off": ["Family function", "Personal work", "Travel", "Other"],
+  "Medical Reason": ["Fever", "Doctor appointment", "Surgery or treatment", "Medical checkup", "Other"],
+  "Loss of Pay": ["Personal emergency", "Family function", "Extended travel", "Other"],
+};
 const emptyForm = { leaveTypeId: "", fromDate: "", toDate: "", reason: "", otherReason: "" };
 const field = "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm";
 
+function iso(d: Date) {
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${m}-${day}`;
+}
+
+function oneMonthAhead() {
+  const n = new Date();
+  const lastDay = new Date(n.getFullYear(), n.getMonth() + 2, 0).getDate();
+  return iso(new Date(n.getFullYear(), n.getMonth() + 1, Math.min(n.getDate(), lastDay)));
+}
+
+function formatDay(date: string) {
+  return new Date(date + "T00:00:00").toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 function formatRange(from: string, to: string) {
   const f = new Date(from + "T00:00:00");
-  const t = new Date(to + "T00:00:00");
   const day: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" };
-  const end = t.toLocaleDateString("en-IN", { ...day, year: "numeric" });
-  return from === to ? end : `${f.toLocaleDateString("en-IN", day)} to ${end}`;
+  return from === to ? formatDay(to) : `${f.toLocaleDateString("en-IN", day)} to ${formatDay(to)}`;
 }
 
 export default function DashboardPage() {
@@ -22,6 +44,7 @@ export default function DashboardPage() {
   const [types, setTypes] = useState<LeaveType[]>([]);
   const [balances, setBalances] = useState<Balance[]>([]);
   const [leaves, setLeaves] = useState<Leave[]>([]);
+  const [holidays, setHolidays] = useState<HolidayItem[]>([]);
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -40,9 +63,22 @@ export default function DashboardPage() {
     const current = getSession();
     if (!current) return;
     setSession(current);
+    const y = new Date().getFullYear();
     api.leaveTypes().then(setTypes).catch((e) => setError(e.message));
+    Promise.all([api.holidays(y), api.holidays(y + 1)])
+      .then(([a, b]) => setHolidays([...a, ...b]))
+      .catch((e) => setError(e.message));
     load(current.employeeId);
   }, []);
+
+  const selectedType = types.find((t) => String(t.id) === form.leaveTypeId)?.name ?? "";
+  const isHoliday = selectedType === "Government Holiday";
+  const reasonOptions = REASONS[selectedType] ?? [];
+  const today = iso(new Date());
+  const maxDate = oneMonthAhead();
+  const minDate =
+    selectedType === "Medical Reason" ? `${new Date().getFullYear()}-01-01` : undefined;
+  const chosenHoliday = holidays.find((h) => String(h.id) === form.reason);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -50,9 +86,22 @@ export default function DashboardPage() {
     setError("");
     setSuccess("");
 
-    const reason = form.reason === "Other" ? form.otherReason.trim() : form.reason;
+    let reason = "";
+    let from = form.fromDate;
+    let to = form.toDate;
+    if (isHoliday) {
+      if (!chosenHoliday) {
+        setError("Please choose a government holiday.");
+        return;
+      }
+      reason = chosenHoliday.name;
+      from = chosenHoliday.date;
+      to = chosenHoliday.date;
+    } else {
+      reason = form.reason === "Other" ? form.otherReason.trim() : form.reason;
+    }
     if (!reason) {
-      setError("Please choose a reason for your leave.");
+      setError("Please choose a reason.");
       return;
     }
 
@@ -61,8 +110,8 @@ export default function DashboardPage() {
       await api.apply({
         employeeId: session.employeeId,
         leaveTypeId: Number(form.leaveTypeId),
-        fromDate: form.fromDate,
-        toDate: form.toDate,
+        fromDate: from,
+        toDate: to,
         reason,
       });
       setForm(emptyForm);
@@ -80,6 +129,8 @@ export default function DashboardPage() {
   }
 
   const firstName = session.name.split(" ")[0];
+  const sortedBalances = [...balances].sort((a, b) => a.leaveType.localeCompare(b.leaveType));
+  const sortedTypes = [...types].sort((a, b) => a.name.localeCompare(b.name));
 
   return (
     <div className="space-y-8">
@@ -100,12 +151,13 @@ export default function DashboardPage() {
       <section>
         <h2 className="mb-3 text-lg font-semibold">Your leave balance</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {balances.map((b) => {
+          {sortedBalances.map((b) => {
             const tone = leaveTone(b.leaveType);
+            const isGov = b.leaveType === "Government Holiday";
             return (
               <Link
                 key={b.leaveType}
-                href={`/my-leave?type=${encodeURIComponent(b.leaveType)}`}
+                href={isGov ? "/holidays" : `/my-leave?type=${encodeURIComponent(b.leaveType)}`}
                 className={`block rounded-xl border border-t-4 border-line ${tone.edge} ${tone.soft} p-5 transition hover:-translate-y-0.5 hover:shadow-md`}
               >
                 <div className={`text-sm font-semibold ${tone.text}`}>{b.leaveType}</div>
@@ -132,7 +184,9 @@ export default function DashboardPage() {
                   </>
                 )}
 
-                <div className={`mt-3 text-xs font-medium ${tone.text}`}>View records →</div>
+                <div className={`mt-3 text-xs font-medium ${tone.text}`}>
+                  {isGov ? "View holidays →" : "View records →"}
+                </div>
               </Link>
             );
           })}
@@ -144,18 +198,23 @@ export default function DashboardPage() {
           onSubmit={submit}
           className="space-y-4 rounded-xl border border-t-4 border-line border-t-brand bg-surface p-5 md:col-span-2"
         >
-          <h2 className="text-lg font-semibold">Request leave</h2>
+          <h2 className="text-lg font-semibold">Request Work Off or Holiday</h2>
 
           <div>
-            <label className="mb-1 block text-sm text-muted">Leave type</label>
+            <label className="mb-1 block text-sm text-muted">Category of Work Off</label>
             <select
               required
               className={field}
               value={form.leaveTypeId}
-              onChange={(e) => setForm({ ...form, leaveTypeId: e.target.value })}
+              onChange={(e) =>
+                setForm({
+                  ...emptyForm,
+                  leaveTypeId: e.target.value,
+                })
+              }
             >
-              <option value="">Choose a type</option>
-              {types.map((t) => (
+              <option value="">Choose a category</option>
+              {sortedTypes.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
                 </option>
@@ -163,47 +222,39 @@ export default function DashboardPage() {
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="mb-1 block text-sm text-muted">From</label>
-              <input
-                required
-                type="date"
-                className={field}
-                value={form.fromDate}
-                onChange={(e) => setForm({ ...form, fromDate: e.target.value })}
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-sm text-muted">To</label>
-              <input
-                required
-                type="date"
-                className={field}
-                value={form.toDate}
-                onChange={(e) => setForm({ ...form, toDate: e.target.value })}
-              />
-            </div>
-          </div>
-
           <div>
-            <label className="mb-1 block text-sm text-muted">Reason</label>
+            <label className="mb-1 block text-sm text-muted">
+              {isHoliday ? "Government holiday" : "Reason"}
+            </label>
             <select
               required
+              disabled={!selectedType}
               className={field}
               value={form.reason}
               onChange={(e) => setForm({ ...form, reason: e.target.value, otherReason: "" })}
             >
-              <option value="">Choose a reason</option>
-              {REASONS.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
+              <option value="">
+                {!selectedType
+                  ? "Choose a category first"
+                  : isHoliday
+                  ? "Choose a holiday"
+                  : "Choose a reason"}
+              </option>
+              {isHoliday
+                ? holidays.map((h) => (
+                    <option key={h.id} value={h.id}>
+                      {h.name} · {formatDay(h.date)}
+                    </option>
+                  ))
+                : reasonOptions.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
             </select>
           </div>
 
-          {form.reason === "Other" && (
+          {!isHoliday && form.reason === "Other" && (
             <div>
               <label className="mb-1 block text-sm text-muted">Please specify</label>
               <input
@@ -215,6 +266,48 @@ export default function DashboardPage() {
                 onChange={(e) => setForm({ ...form, otherReason: e.target.value })}
               />
             </div>
+          )}
+
+          {isHoliday ? (
+            chosenHoliday && (
+              <p className="rounded-lg bg-violet-50 p-3 text-sm text-violet-700">
+                Date: {formatDay(chosenHoliday.date)}
+              </p>
+            )
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-sm text-muted">From</label>
+                <input
+                  required
+                  type="date"
+                  min={minDate}
+                  max={maxDate}
+                  className={field}
+                  value={form.fromDate}
+                  onChange={(e) => setForm({ ...form, fromDate: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-sm text-muted">To</label>
+                <input
+                  required
+                  type="date"
+                  min={form.fromDate || minDate}
+                  className={field}
+                  value={form.toDate}
+                  onChange={(e) => setForm({ ...form, toDate: e.target.value })}
+                />
+              </div>
+            </div>
+          )}
+
+          {!isHoliday && (
+            <p className="text-xs text-muted">
+              Leave can start up to {formatDay(maxDate)} (one month from today, {formatDay(today)}).
+              {selectedType === "Medical Reason" &&
+                " Medical Reason cannot be requested for a previous year."}
+            </p>
           )}
 
           {success && (

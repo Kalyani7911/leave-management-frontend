@@ -91,7 +91,7 @@ export default function MyLeavePage() {
         >
           All leaves
         </button>
-        {types.map((t) => {
+          {[...types].sort((a, b) => a.name.localeCompare(b.name)).map((t) => {
           const tone = leaveTone(t.name);
           const active = typeFilter === t.name;
           return (

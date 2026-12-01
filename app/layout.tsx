@@ -6,8 +6,8 @@ import "./globals.css";
 const font = Instrument_Sans({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
-  title: "Leave Desk",
-  description: "Apply for leave and approve requests",
+  title: "Visdin Time Off Management",
+  description: "Request time off and approve requests",
 };
 
 export default function RootLayout({
