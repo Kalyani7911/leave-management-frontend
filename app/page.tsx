@@ -74,10 +74,7 @@ export default function DashboardPage() {
   const selectedType = types.find((t) => String(t.id) === form.leaveTypeId)?.name ?? "";
   const isHoliday = selectedType === "Government Holiday";
   const reasonOptions = REASONS[selectedType] ?? [];
-  const today = iso(new Date());
-  const maxDate = oneMonthAhead();
-  const minDate =
-    selectedType === "Medical Reason" ? `${new Date().getFullYear()}-01-01` : undefined;
+  
   const chosenHoliday = holidays.find((h) => String(h.id) === form.reason);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -129,6 +126,10 @@ export default function DashboardPage() {
   }
 
   const firstName = session.name.split(" ")[0];
+    const today = iso(new Date());
+  const maxDate = oneMonthAhead();
+  const minDate =
+    selectedType === "Medical Reason" ? `${new Date().getFullYear()}-01-01` : undefined;
   const sortedBalances = [...balances].sort((a, b) => a.leaveType.localeCompare(b.leaveType));
   const sortedTypes = [...types].sort((a, b) => a.name.localeCompare(b.name));
 

@@ -4,19 +4,22 @@ import { useEffect, useState } from "react";
 import { api, HolidayItem, Session, getSession } from "@/lib/api";
 
 export default function HolidaysPage() {
-  const thisYear = new Date().getFullYear();
   const [session, setSession] = useState<Session | null>(null);
-  const [year, setYear] = useState(thisYear);
+  const [thisYear, setThisYear] = useState(0);
+  const [year, setYear] = useState(0);
   const [items, setItems] = useState<HolidayItem[]>([]);
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    const y = new Date().getFullYear();
+    setThisYear(y);
+    setYear(y);
     setSession(getSession());
   }, []);
 
   useEffect(() => {
-    if (!session) return;
+    if (!session || !year) return;
     setError("");
     api.holidays(year).then(setItems).catch((e) => setError(e.message));
   }, [session, year]);
@@ -34,7 +37,7 @@ export default function HolidaysPage() {
     }
   }
 
-  if (!session) {
+  if (!session || !year) {
     return <p className="text-muted">Loading...</p>;
   }
 

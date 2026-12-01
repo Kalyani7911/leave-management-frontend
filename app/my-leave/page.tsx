@@ -5,8 +5,6 @@ import { api, Leave, LeaveType, Session, getSession } from "@/lib/api";
 import { StatusBadge, leaveTone } from "@/components/ui";
 
 const field = "rounded-lg border border-line bg-surface px-3 py-2 text-sm";
-const thisYear = new Date().getFullYear();
-const years = Array.from({ length: 7 }, (_, i) => thisYear + 1 - i);
 
 function formatRange(from: string, to: string) {
   const f = new Date(from + "T00:00:00");
@@ -20,7 +18,8 @@ export default function MyLeavePage() {
   const [session, setSession] = useState<Session | null>(null);
   const [types, setTypes] = useState<LeaveType[]>([]);
   const [leaves, setLeaves] = useState<Leave[]>([]);
-  const [year, setYear] = useState(thisYear);
+  const [thisYear, setThisYear] = useState(0);
+  const [year, setYear] = useState(0);
   const [typeFilter, setTypeFilter] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -28,6 +27,9 @@ export default function MyLeavePage() {
   useEffect(() => {
     const current = getSession();
     if (!current) return;
+    const y = new Date().getFullYear();
+    setThisYear(y);
+    setYear(y);
     setSession(current);
     const wanted = new URLSearchParams(window.location.search).get("type");
     if (wanted) setTypeFilter(wanted);
@@ -35,7 +37,7 @@ export default function MyLeavePage() {
   }, []);
 
   useEffect(() => {
-    if (!session) return;
+    if (!session || !year) return;
     setLoading(true);
     setError("");
     api
@@ -45,10 +47,11 @@ export default function MyLeavePage() {
       .finally(() => setLoading(false));
   }, [session, year]);
 
-  if (!session) {
+  if (!session || !year) {
     return <p className="text-muted">Loading...</p>;
   }
 
+  const years = Array.from({ length: 7 }, (_, i) => thisYear + 1 - i);
   const shown = typeFilter ? leaves.filter((l) => l.leaveType === typeFilter) : leaves;
   const totalDays = shown
     .filter((l) => l.status === "APPROVED")
@@ -91,23 +94,25 @@ export default function MyLeavePage() {
         >
           All leaves
         </button>
-          {[...types].sort((a, b) => a.name.localeCompare(b.name)).map((t) => {
-          const tone = leaveTone(t.name);
-          const active = typeFilter === t.name;
-          return (
-            <button
-              key={t.id}
-              onClick={() => setTypeFilter(t.name)}
-              className={`rounded-full border px-4 py-1.5 text-sm font-medium ${
-                active
-                  ? `border-transparent ${tone.bar} text-white`
-                  : `border-line ${tone.soft} ${tone.text} hover:opacity-80`
-              }`}
-            >
-              {t.name}
-            </button>
-          );
-        })}
+        {[...types]
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map((t) => {
+            const tone = leaveTone(t.name);
+            const active = typeFilter === t.name;
+            return (
+              <button
+                key={t.id}
+                onClick={() => setTypeFilter(t.name)}
+                className={`rounded-full border px-4 py-1.5 text-sm font-medium ${
+                  active
+                    ? `border-transparent ${tone.bar} text-white`
+                    : `border-line ${tone.soft} ${tone.text} hover:opacity-80`
+                }`}
+              >
+                {t.name}
+              </button>
+            );
+          })}
       </section>
 
       {error && (
