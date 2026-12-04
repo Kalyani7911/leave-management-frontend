@@ -5,7 +5,7 @@ import { ImportResult, Session, getSession, importLeaves } from "@/lib/api";
 
 const SAMPLE =
   "employee_id,leave_type,from_date,to_date,reason\n" +
-  "EMP004,Casual,2025-03-10,2025-03-11,Family function\n" +
+  "EMP004,Paid Off,2025-03-10,2025-03-11,Family function\n" +
   "EMP005,Government Holiday,2025-08-15,2025-08-15,Independence Day\n";
 
 function downloadTemplate() {
@@ -93,7 +93,7 @@ export default function ImportPage() {
             <tbody>
               <tr className="border-t border-line">
                 <td className="p-2">EMP004</td>
-                <td className="p-2">Casual</td>
+                <td className="p-2">Paid Off</td>
                 <td className="p-2">2025-03-10</td>
                 <td className="p-2">2025-03-11</td>
                 <td className="p-2">Family function</td>
@@ -103,7 +103,7 @@ export default function ImportPage() {
         </div>
         <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted">
           <li>
-            Leave types: Casual, Sick, Government Holiday, Loss of Pay. Dates look like 2025-03-10
+            Leave types: Paid Off, Medical Reason, Government Holiday, Loss of Pay. Dates look like 2025-03-10
             (or 10-03-2025).
           </li>
           <li>If any row has a problem, nothing is saved, and the problems are listed below.</li>

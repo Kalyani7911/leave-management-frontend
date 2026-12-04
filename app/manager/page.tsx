@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, Leave, Session, getSession } from "@/lib/api";
 import { Avatar, leaveTone } from "@/components/ui";
+import DecisionForm from "@/components/DecisionForm";
 import RecordsTable from "@/components/RecordsTable";
 
 function formatRange(from: string, to: string) {
@@ -16,6 +17,7 @@ function formatRange(from: string, to: string) {
 export default function ManagerPage() {
   const [session, setSession] = useState<Session | null>(null);
   const [pending, setPending] = useState<Leave[]>([]);
+  const [open, setOpen] = useState<{ id: number; action: "approve" | "reject" } | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -36,12 +38,13 @@ export default function ManagerPage() {
     }
   }, []);
 
-  async function decide(action: "approve" | "reject", leave: Leave) {
+  async function decide(leave: Leave, action: "approve" | "reject", reason: string) {
     if (!session) return;
     setError("");
     setMessage("");
     try {
-      await api[action](leave.id);
+      await api[action](leave.id, reason);
+      setOpen(null);
       setMessage(
         `${action === "approve" ? "Approved" : "Rejected"}: ${leave.employeeName}, ${leave.leaveType}.`
       );
@@ -93,7 +96,7 @@ export default function ManagerPage() {
           {pending.map((l) => (
             <div
               key={l.id}
-              className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5 sm:flex-row sm:items-center"
+              className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5 sm:flex-row sm:items-start"
             >
               <Avatar name={l.employeeName} />
               <div className="flex-1">
@@ -110,20 +113,29 @@ export default function ManagerPage() {
                 </div>
                 {l.reason && <div className="mt-1 text-sm">{l.reason}</div>}
               </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => decide("approve", l)}
-                  className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark"
-                >
-                  Approve
-                </button>
-                <button
-                  onClick={() => decide("reject", l)}
-                  className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-rejected hover:bg-rejected-bg"
-                >
-                  Reject
-                </button>
-              </div>
+
+              {open?.id === l.id ? (
+                <DecisionForm
+                  action={open.action}
+                  onConfirm={(reason) => decide(l, open.action, reason)}
+                  onCancel={() => setOpen(null)}
+                />
+              ) : (
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setOpen({ id: l.id, action: "approve" })}
+                    className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark"
+                  >
+                    Approve
+                  </button>
+                  <button
+                    onClick={() => setOpen({ id: l.id, action: "reject" })}
+                    className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-rejected hover:bg-rejected-bg"
+                  >
+                    Reject
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </section>

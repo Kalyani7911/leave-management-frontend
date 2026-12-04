@@ -53,6 +53,8 @@ export default function LoginPage() {
   return (
     <div className="mx-auto max-w-md space-y-6 pt-6">
       <section>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo.png" alt="Visdin logo" className="mb-4 h-14 w-auto" />
         <h1 className="text-3xl font-semibold tracking-tight">Sign in</h1>
         <p className="mt-1 text-muted">Use your employee ID to manage your leave.</p>
       </section>

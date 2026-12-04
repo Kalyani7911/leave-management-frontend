@@ -151,6 +151,11 @@ export default function MyLeavePage() {
                       {l.days === 1 ? "day" : "days"})
                     </div>
                     <div className="text-sm">{l.reason}</div>
+                    {l.decisionReason && (
+                      <div className="mt-1 text-sm text-muted">
+                        {l.status === "REJECTED" ? "Rejected" : "Approved"}: {l.decisionReason}
+                      </div>
+                    )}
                   </div>
                 </div>
                 <StatusBadge status={l.status} />

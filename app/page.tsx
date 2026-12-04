@@ -305,7 +305,7 @@ export default function DashboardPage() {
 
           {!isHoliday && (
             <p className="text-xs text-muted">
-              Leave can start up to {formatDay(maxDate)} (one month from today, {formatDay(today)}).
+              Leave can start up to {formatDay(maxDate)} (one month from today, {formatDay(today)}). Leaves longer than 5 days are approved by HR.
               {selectedType === "Medical Reason" &&
                 " Medical Reason cannot be requested for a previous year."}
             </p>

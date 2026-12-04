@@ -59,6 +59,7 @@ export type Leave = {
   days: number;
   reason: string;
   status: string;
+  decisionReason: string | null;
 };
 
 export type ApplyLeave = {
@@ -74,6 +75,7 @@ export type HolidayItem = {
   name: string;
   date: string;
   choice: "AVAIL" | "NOT_AVAIL" | null;
+  submitted: boolean;
 };
 
 export type ImportResult = {
@@ -125,9 +127,19 @@ export const api = {
     request<Leave[]>(`/api/leaves/pending?managerId=${managerId}`),
   apply: (data: ApplyLeave) =>
     request<Leave>("/api/leaves", { method: "POST", body: JSON.stringify(data) }),
-  approve: (id: number) => request<Leave>(`/api/leaves/${id}/approve`, { method: "PUT" }),
-  reject: (id: number) => request<Leave>(`/api/leaves/${id}/reject`, { method: "PUT" }),
+  approve: (id: number, reason: string) =>
+    request<Leave>(`/api/leaves/${id}/approve`, {
+      method: "PUT",
+      body: JSON.stringify({ reason }),
+    }),
+  reject: (id: number, reason: string) =>
+    request<Leave>(`/api/leaves/${id}/reject`, {
+      method: "PUT",
+      body: JSON.stringify({ reason }),
+    }),
   holidays: (year: number) => request<HolidayItem[]>(`/api/holidays?year=${year}`),
+  submitHoliday: (id: number) =>
+    request<HolidayItem>(`/api/holidays/${id}/submit`, { method: "PUT" }),
   availHoliday: (id: number) =>
     request<HolidayItem>(`/api/holidays/${id}/avail`, { method: "PUT" }),
   notAvailHoliday: (id: number) =>

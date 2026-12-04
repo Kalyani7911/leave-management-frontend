@@ -34,7 +34,7 @@ export default function Header() {
   if (role === "HR") links.push({ href: "/import", label: "Import" });
 
   const headerColor =
-    role === "HR" ? "bg-rose-700" : role === "MANAGER" ? "bg-violet-700" : "bg-brand";
+    role === "HR" ? "bg-sky-700" : role === "MANAGER" ? "bg-violet-700" : "bg-brand";
 
   return (
     <header className={`${headerColor} text-white`}>
@@ -43,11 +43,8 @@ export default function Header() {
           href={role === "HR" ? "/hr" : role === "MANAGER" ? "/manager" : "/"}
           className="flex items-center gap-3 text-lg font-semibold tracking-tight"
         >
-          <span className="flex gap-1" aria-hidden="true">
-            <span className="h-3.5 w-3.5 rounded-sm bg-sky-300" />
-            <span className="h-3.5 w-3.5 rounded-sm bg-violet-300" />
-            <span className="h-3.5 w-3.5 rounded-sm bg-rose-300" />
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" alt="Visdin logo" className="h-9 w-auto rounded-md bg-white p-1" />
           Visdin Time Off Management
         </Link>
 
@@ -71,7 +68,7 @@ export default function Header() {
               <div className="hidden text-sm leading-tight sm:block">
                 <div className="font-semibold">{session.name}</div>
                 <div className="text-white/75">
-                  {session.role.charAt(0) + session.role.slice(1).toLowerCase()} ·{" "}
+                  {session.role === "HR" ? "HR" : session.role.charAt(0) + session.role.slice(1).toLowerCase()} ·{" "}
                   {session.employeeCode}
                 </div>
               </div>
@@ -88,3 +85,5 @@ export default function Header() {
     </header>
   );
 }
+
+

@@ -2,9 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, Leave, Session, getSession } from "@/lib/api";
-import { Avatar, leaveTone } from "@/components/ui";
+import { api, Employee, Leave, Session, getSession } from "@/lib/api";
+import { Avatar, StatusBadge, leaveTone } from "@/components/ui";
+import DecisionForm from "@/components/DecisionForm";
 import RecordsTable from "@/components/RecordsTable";
+
+type View = "employees" | "pending" | "approved" | "today";
 
 function formatRange(from: string, to: string) {
   const f = new Date(from + "T00:00:00");
@@ -21,10 +24,16 @@ function todayIso() {
   return `${d.getFullYear()}-${m}-${day}`;
 }
 
+function roleLabel(role: string) {
+  return role === "HR" ? "HR" : role.charAt(0) + role.slice(1).toLowerCase();
+}
+
 export default function HrDashboardPage() {
   const [session, setSession] = useState<Session | null>(null);
-  const [employeeCount, setEmployeeCount] = useState(0);
+  const [employees, setEmployees] = useState<Employee[]>([]);
   const [records, setRecords] = useState<Leave[]>([]);
+  const [view, setView] = useState<View>("pending");
+  const [open, setOpen] = useState<{ id: number; action: "approve" | "reject" } | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -41,16 +50,17 @@ export default function HrDashboardPage() {
     if (!current) return;
     setSession(current);
     if (current.role === "HR") {
-      api.employees().then((all) => setEmployeeCount(all.length)).catch((e) => setError(e.message));
+      api.employees().then(setEmployees).catch((e) => setError(e.message));
       load();
     }
   }, []);
 
-  async function decide(action: "approve" | "reject", leave: Leave) {
+  async function decide(leave: Leave, action: "approve" | "reject", reason: string) {
     setError("");
     setMessage("");
     try {
-      await api[action](leave.id);
+      await api[action](leave.id, reason);
+      setOpen(null);
       setMessage(
         `${action === "approve" ? "Approved" : "Rejected"}: ${leave.employeeName}, ${leave.leaveType}.`
       );
@@ -58,6 +68,14 @@ export default function HrDashboardPage() {
     } catch (err) {
       setError((err as Error).message);
     }
+  }
+
+  function openView(next: View) {
+    setView(next);
+    setOpen(null);
+    setTimeout(() => {
+      document.getElementById("details")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 50);
   }
 
   if (!session) {
@@ -75,20 +93,34 @@ export default function HrDashboardPage() {
   const today = todayIso();
   const pending = records.filter((r) => r.status === "PENDING");
   const approved = records.filter((r) => r.status === "APPROVED");
-  const onLeaveToday = approved.filter((r) => r.fromDate <= today && r.toDate >= today).length;
+  const onLeaveToday = approved.filter((r) => r.fromDate <= today && r.toDate >= today);
 
-  const stats = [
-    { label: "Employees", value: employeeCount, style: "bg-sky-50 text-sky-700" },
-    { label: "Waiting for approval", value: pending.length, style: "bg-amber-50 text-amber-700" },
-    { label: "Approved this year", value: approved.length, style: "bg-emerald-50 text-emerald-700" },
-    { label: "On leave today", value: onLeaveToday, style: "bg-violet-50 text-violet-700" },
+  const cards: { key: View; label: string; value: number; style: string }[] = [
+    { key: "employees", label: "Employees", value: employees.length, style: "bg-sky-50 text-sky-700" },
+    { key: "pending", label: "Waiting for approval", value: pending.length, style: "bg-amber-50 text-amber-700" },
+    { key: "approved", label: "Approved this year", value: approved.length, style: "bg-emerald-50 text-emerald-700" },
+    { key: "today", label: "On leave today", value: onLeaveToday.length, style: "bg-violet-50 text-violet-700" },
   ];
+
+  const titles: Record<View, string> = {
+    employees: `All employees (${employees.length})`,
+    pending: `Waiting for approval (${pending.length})`,
+    approved: `Approved this year (${approved.length})`,
+    today: `On leave today (${onLeaveToday.length})`,
+  };
+  const emptyText: Record<View, string> = {
+    employees: "No employees found.",
+    pending: "You are all caught up. No requests are waiting for approval.",
+    approved: "No approved leave this year yet.",
+    today: "Nobody is on leave today.",
+  };
+  const list = view === "pending" ? pending : view === "approved" ? approved : onLeaveToday;
 
   return (
     <div className="space-y-8">
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-rose-50 p-6">
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-sky-50 p-6">
         <div>
-          <div className="text-sm font-semibold text-rose-700">HR workspace</div>
+          <div className="text-sm font-semibold text-sky-700">HR workspace</div>
           <h1 className="mt-1 text-3xl font-semibold tracking-tight">HR Dashboard</h1>
           <p className="mt-1 text-muted">
             See every employee&apos;s leave, approve requests and import past records.
@@ -96,18 +128,25 @@ export default function HrDashboardPage() {
         </div>
         <Link
           href="/import"
-          className="rounded-lg bg-rose-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-rose-800"
+          className="rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-800"
         >
           Import leave records
         </Link>
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {stats.map((s) => (
-          <div key={s.label} className={`rounded-xl p-5 ${s.style}`}>
-            <div className="text-3xl font-semibold">{s.value}</div>
-            <div className="mt-1 text-sm font-medium">{s.label}</div>
-          </div>
+        {cards.map((c) => (
+          <button
+            key={c.key}
+            onClick={() => openView(c.key)}
+            className={`rounded-xl p-5 text-left transition hover:-translate-y-0.5 hover:shadow-md ${c.style} ${
+              view === c.key ? "ring-2 ring-current ring-offset-2" : ""
+            }`}
+          >
+            <div className="text-3xl font-semibold">{c.value}</div>
+            <div className="mt-1 text-sm font-medium">{c.label}</div>
+            <div className="mt-2 text-xs opacity-80">Click to view</div>
+          </button>
         ))}
       </section>
 
@@ -118,17 +157,46 @@ export default function HrDashboardPage() {
         <p className="rounded-lg bg-approved-bg p-3 text-sm text-approved">{message}</p>
       )}
 
-      {pending.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="text-lg font-semibold">Waiting for approval ({pending.length})</h2>
-          {pending.map((l) => (
+      <section id="details" className="scroll-mt-6 space-y-3">
+        <h2 className="text-lg font-semibold">{titles[view]}</h2>
+
+        {view === "employees" ? (
+          employees.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">
+              {emptyText.employees}
+            </p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {employees.map((e) => (
+                <div
+                  key={e.id}
+                  className="flex items-center gap-4 rounded-xl border border-line bg-surface p-4"
+                >
+                  <Avatar name={e.name} />
+                  <div>
+                    <div className="font-semibold">{e.name}</div>
+                    <div className="text-sm text-muted">
+                      {roleLabel(e.role)} · {e.department}
+                    </div>
+                    <div className="text-xs text-muted">{e.email}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )
+        ) : list.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">
+            {emptyText[view]}
+          </p>
+        ) : (
+          list.map((l) => (
             <div
               key={l.id}
-              className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5 sm:flex-row sm:items-center"
+              className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5 sm:flex-row sm:items-start"
             >
               <Avatar name={l.employeeName} />
               <div className="flex-1">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">{l.employeeName}</span>
                   <span className="text-xs text-muted">{l.employeeCode}</span>
                   <span
@@ -141,25 +209,41 @@ export default function HrDashboardPage() {
                   {formatRange(l.fromDate, l.toDate)} ({l.days} {l.days === 1 ? "day" : "days"})
                 </div>
                 {l.reason && <div className="mt-1 text-sm">{l.reason}</div>}
+                {l.decisionReason && (
+                  <div className="mt-1 text-sm text-muted">Decision: {l.decisionReason}</div>
+                )}
               </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => decide("approve", l)}
-                  className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark"
-                >
-                  Approve
-                </button>
-                <button
-                  onClick={() => decide("reject", l)}
-                  className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-rejected hover:bg-rejected-bg"
-                >
-                  Reject
-                </button>
-              </div>
+
+              {view === "pending" ? (
+                open?.id === l.id ? (
+                  <DecisionForm
+                    action={open.action}
+                    onConfirm={(reason) => decide(l, open.action, reason)}
+                    onCancel={() => setOpen(null)}
+                  />
+                ) : (
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setOpen({ id: l.id, action: "approve" })}
+                      className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark"
+                    >
+                      Approve
+                    </button>
+                    <button
+                      onClick={() => setOpen({ id: l.id, action: "reject" })}
+                      className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-rejected hover:bg-rejected-bg"
+                    >
+                      Reject
+                    </button>
+                  </div>
+                )
+              ) : (
+                <StatusBadge status={l.status} />
+              )}
             </div>
-          ))}
-        </section>
-      )}
+          ))
+        )}
+      </section>
 
       <RecordsTable
         title="All leave records"
