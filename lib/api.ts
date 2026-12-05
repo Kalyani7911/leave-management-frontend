@@ -51,6 +51,14 @@ export type Balance = {
   remaining: number | null;
 };
 
+export type ReasonItem = {
+  id: number;
+  kind: string;
+  category: string | null;
+  label: string;
+  archived: boolean;
+};
+
 export type Leave = {
   id: number;
   employeeCode: string;
@@ -118,6 +126,18 @@ export const api = {
       body: JSON.stringify({ employeeCode, password }),
     }),
   employees: () => request<Employee[]>("/api/employees"),
+
+    reasons: () => request<ReasonItem[]>("/api/reasons"),
+  allReasons: () => request<ReasonItem[]>("/api/reasons/all"),
+  addReason: (kind: string, label: string, category?: string) =>
+    request<ReasonItem>("/api/reasons", {
+      method: "POST",
+      body: JSON.stringify({ kind, label, category: category ?? null }),
+    }),
+  archiveReason: (id: number) =>
+    request<ReasonItem>(`/api/reasons/${id}/archive`, { method: "PUT" }),
+  restoreReason: (id: number) =>
+    request<ReasonItem>(`/api/reasons/${id}/restore`, { method: "PUT" }),
   leaveTypes: () => request<LeaveType[]>("/api/leave-types"),
   balance: (employeeId: number | string) =>
     request<Balance[]>(`/api/leaves/balance/${employeeId}`),

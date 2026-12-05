@@ -32,6 +32,7 @@ export default function Header() {
   if (role !== "HR") links.push({ href: "/my-leave", label: "Holiday Off" });
   if (role === "MANAGER") links.push({ href: "/manager", label: "Approvals" });
   if (role === "HR") links.push({ href: "/import", label: "Import" });
+    if (role === "HR") links.push({ href: "/settings", label: "Settings" });
 
   const headerColor =
     role === "HR" ? "bg-sky-700" : role === "MANAGER" ? "bg-violet-700" : "bg-brand";

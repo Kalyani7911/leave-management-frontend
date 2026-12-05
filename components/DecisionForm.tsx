@@ -1,23 +1,7 @@
 "use client";
 
-import { FormEvent, useState } from "react";
-
-export const APPROVE_REASONS = [
-  "Work is covered",
-  "Within leave policy",
-  "Genuine reason",
-  "Team capacity available",
-  "Other",
-];
-
-export const REJECT_REASONS = [
-  "Project deadline",
-  "Not enough team coverage",
-  "Too many people on leave",
-  "Not enough notice",
-  "Reason not valid",
-  "Other",
-];
+import { FormEvent, useEffect, useState } from "react";
+import { api } from "@/lib/api";
 
 const field = "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm";
 
@@ -35,31 +19,25 @@ export default function DecisionForm({
   onCancel: () => void;
 }) {
   const approving = action === "approve";
+  const kind = hrStage ? (approving ? "HR_APPROVE" : "HR_REJECT") : approving ? "APPROVE" : "REJECT";
 
-  let reasons: string[];
-  if (hrStage) {
-    // HR's final decision on a long leave that the manager has already approved
-    reasons = approving
-      ? [
-          ...(managerReason ? [`Same as manager: ${managerReason}`] : []),
-          "Long leave is within company policy",
-          "Team has planned for the absence",
-          "Other",
-        ]
-      : [
-          "Long absence not suitable at this time",
-          "Not enough notice for a long leave",
-          "Business requirement",
-          "Disagree with the manager's approval",
-          "Other",
-        ];
-  } else {
-    reasons = approving ? APPROVE_REASONS : REJECT_REASONS;
-  }
-
+  const [options, setOptions] = useState<string[]>([]);
   const [choice, setChoice] = useState("");
   const [other, setOther] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api
+      .reasons()
+      .then((all) => setOptions(all.filter((r) => r.kind === kind).map((r) => r.label)))
+      .catch(() => setOptions([]));
+  }, [kind]);
+
+  const reasons = [
+    ...(hrStage && approving && managerReason ? [`Same as manager: ${managerReason}`] : []),
+    ...options,
+    "Other",
+  ];
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

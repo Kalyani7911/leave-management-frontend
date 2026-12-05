@@ -2,14 +2,10 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
-import { api, Balance, HolidayItem, Leave, LeaveType, Session, getSession } from "@/lib/api";
+import { api, Balance, HolidayItem, Leave, LeaveType, ReasonItem, Session, getSession } from "@/lib/api";
 import { Avatar, DayBlocks, StatusBadge, leaveTone } from "@/components/ui";
 
-const REASONS: Record<string, string[]> = {
-  "Paid Off": ["Family function", "Personal work", "Travel", "Other"],
-  "Medical Reason": ["Fever", "Doctor appointment", "Surgery or treatment", "Medical checkup", "Other"],
-  "Loss of Pay": ["Personal emergency", "Family function", "Extended travel", "Other"],
-};
+
 const emptyForm = { leaveTypeId: "", fromDate: "", toDate: "", reason: "", otherReason: "" };
 const field = "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm";
 
@@ -41,6 +37,7 @@ export default function DashboardPage() {
   const [balances, setBalances] = useState<Balance[]>([]);
   const [leaves, setLeaves] = useState<Leave[]>([]);
   const [holidays, setHolidays] = useState<HolidayItem[]>([]);
+    const [reasonList, setReasonList] = useState<ReasonItem[]>([]);
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -61,6 +58,7 @@ export default function DashboardPage() {
     setSession(current);
     const y = new Date().getFullYear();
     api.leaveTypes().then(setTypes).catch((e) => setError(e.message));
+        api.reasons().then(setReasonList).catch((e) => setError(e.message));
     Promise.all([api.holidays(y), api.holidays(y + 1)])
       .then(([a, b]) => setHolidays([...a, ...b]))
       .catch((e) => setError(e.message));
@@ -69,7 +67,12 @@ export default function DashboardPage() {
 
   const selectedType = types.find((t) => String(t.id) === form.leaveTypeId)?.name ?? "";
   const isHoliday = selectedType === "Government Holiday";
-  const reasonOptions = REASONS[selectedType] ?? [];
+  const reasonOptions = [
+    ...reasonList
+      .filter((r) => r.kind === "REQUEST" && r.category === selectedType)
+      .map((r) => r.label),
+    "Other",
+  ];
   
   const chosenHoliday = holidays.find((h) => String(h.id) === form.reason);
 
