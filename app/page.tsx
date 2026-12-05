@@ -19,11 +19,7 @@ function iso(d: Date) {
   return `${d.getFullYear()}-${m}-${day}`;
 }
 
-function oneMonthAhead() {
-  const n = new Date();
-  const lastDay = new Date(n.getFullYear(), n.getMonth() + 2, 0).getDate();
-  return iso(new Date(n.getFullYear(), n.getMonth() + 1, Math.min(n.getDate(), lastDay)));
-}
+
 
 function formatDay(date: string) {
   return new Date(date + "T00:00:00").toLocaleDateString("en-IN", {
@@ -127,9 +123,10 @@ export default function DashboardPage() {
 
   const firstName = session.name.split(" ")[0];
     const today = iso(new Date());
-  const maxDate = oneMonthAhead();
-  const minDate =
-    selectedType === "Medical Reason" ? `${new Date().getFullYear()}-01-01` : undefined;
+  const tomorrow = iso(new Date(Date.now() + 24 * 60 * 60 * 1000));
+  const isMedical = selectedType === "Medical Reason";
+  const minDate = isMedical ? today : `${new Date().getFullYear()}-01-01`;
+  const maxDate = isMedical ? tomorrow : undefined;
   const sortedBalances = [...balances].sort((a, b) => a.leaveType.localeCompare(b.leaveType));
   const sortedTypes = [...types].sort((a, b) => a.name.localeCompare(b.name));
 
@@ -305,9 +302,8 @@ export default function DashboardPage() {
 
           {!isHoliday && (
             <p className="text-xs text-muted">
-              Leave can start up to {formatDay(maxDate)} (one month from today, {formatDay(today)}). Leaves longer than 5 days are approved by HR.
-              {selectedType === "Medical Reason" &&
-                " Medical Reason cannot be requested for a previous year."}
+              {isMedical && "Medical Reason can start today or tomorrow only. "}Leaves longer than 5 days are approved by HR.
+              
             </p>
           )}
 

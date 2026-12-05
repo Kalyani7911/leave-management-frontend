@@ -1,34 +1,57 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { ImportResult, Session, getSession, importLeaves } from "@/lib/api";
+import {
+  Session,
+  getSession,
+  importHolidays,
+  importLeaves,
+  importOffboard,
+  importOnboard,
+} from "@/lib/api";
 
-const SAMPLE =
-  "employee_id,leave_type,from_date,to_date,reason\n" +
-  "EMP004,Paid Off,2025-03-10,2025-03-11,Family function\n" +
-  "EMP005,Government Holiday,2025-08-15,2025-08-15,Independence Day\n";
+type Outcome = {
+  imported: number;
+  errors: { row: number; message: string }[];
+  created?: { employeeCode: string; name: string }[];
+};
 
-function downloadTemplate() {
-  const blob = new Blob([SAMPLE], { type: "text/csv" });
+function downloadTemplate(name: string, text: string) {
+  const blob = new Blob([text], { type: "text/csv" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "leave-history-template.csv";
+  link.download = name;
   link.click();
   URL.revokeObjectURL(url);
 }
 
-export default function ImportPage() {
-  const [session, setSession] = useState<Session | null>(null);
+function UploadBox({
+  title,
+  intro,
+  headers,
+  example,
+  notes,
+  templateName,
+  templateText,
+  successText,
+  onUpload,
+}: {
+  title: string;
+  intro: string;
+  headers: string[];
+  example: string[];
+  notes: string[];
+  templateName: string;
+  templateText: string;
+  successText: (count: number) => string;
+  onUpload: (file: File) => Promise<Outcome>;
+}) {
   const [file, setFile] = useState<File | null>(null);
   const [inputKey, setInputKey] = useState(0);
-  const [result, setResult] = useState<ImportResult | null>(null);
+  const [result, setResult] = useState<Outcome | null>(null);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
-
-  useEffect(() => {
-    setSession(getSession());
-  }, []);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -40,7 +63,7 @@ export default function ImportPage() {
     setResult(null);
     setSending(true);
     try {
-      const data = await importLeaves(file);
+      const data = await onUpload(file);
       setResult(data);
       if (data.imported > 0) {
         setFile(null);
@@ -53,75 +76,52 @@ export default function ImportPage() {
     }
   }
 
-  if (!session) {
-    return <p className="text-muted">Loading...</p>;
-  }
-
-  if (session.role !== "HR") {
-    return (
-      <div className="rounded-xl border border-dashed border-line p-10 text-center text-muted">
-        Importing leave records is only available to HR.
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-6">
-      <section>
-        <h1 className="text-3xl font-semibold tracking-tight">Import leave records</h1>
-        <p className="mt-1 text-muted">
-          Upload past leave records of employees. Imported records are saved as approved.
-        </p>
-      </section>
+    <section className="space-y-4 rounded-xl border border-t-4 border-line border-t-sky-600 bg-surface p-5">
+      <div>
+        <h2 className="text-lg font-semibold">{title}</h2>
+        <p className="mt-1 text-sm text-muted">{intro}</p>
+      </div>
 
-      <section className="rounded-xl border border-line bg-surface p-5">
-        <h2 className="text-lg font-semibold">File format</h2>
-        <p className="mt-1 text-sm text-muted">
-          A .csv or .xlsx file with these five columns in the first sheet, one leave per row:
-        </p>
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[34rem] border border-line text-left text-sm">
-            <thead className="bg-bg">
-              <tr>
-                <th className="p-2">employee_id</th>
-                <th className="p-2">leave_type</th>
-                <th className="p-2">from_date</th>
-                <th className="p-2">to_date</th>
-                <th className="p-2">reason</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr className="border-t border-line">
-                <td className="p-2">EMP004</td>
-                <td className="p-2">Paid Off</td>
-                <td className="p-2">2025-03-10</td>
-                <td className="p-2">2025-03-11</td>
-                <td className="p-2">Family function</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted">
-          <li>
-            Leave types: Paid Off, Medical Reason, Government Holiday, Loss of Pay. Dates look like 2025-03-10
-            (or 10-03-2025).
-          </li>
-          <li>If any row has a problem, nothing is saved, and the problems are listed below.</li>
-        </ul>
-        <button
-          type="button"
-          onClick={downloadTemplate}
-          className="mt-3 rounded-lg border border-line px-4 py-2 text-sm font-medium hover:bg-bg"
-        >
-          Download sample file
-        </button>
-      </section>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[30rem] border border-line text-left text-sm">
+          <thead className="bg-bg">
+            <tr>
+              {headers.map((h) => (
+                <th key={h} className="p-2">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <tr className="border-t border-line">
+              {example.map((c, i) => (
+                <td key={i} className="p-2">
+                  {c}
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
-      <form
-        onSubmit={submit}
-        className="space-y-4 rounded-xl border border-t-4 border-line border-t-brand bg-surface p-5"
+      <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
+        {notes.map((n) => (
+          <li key={n}>{n}</li>
+        ))}
+        <li>If any row has a problem, nothing is saved, and the problems are listed below.</li>
+      </ul>
+
+      <button
+        type="button"
+        onClick={() => downloadTemplate(templateName, templateText)}
+        className="rounded-lg border border-line px-4 py-2 text-sm font-medium hover:bg-bg"
       >
-        <h2 className="text-lg font-semibold">Upload a file</h2>
+        Download sample file
+      </button>
+
+      <form onSubmit={submit} className="space-y-3 border-t border-line pt-4">
         <input
           key={inputKey}
           type="file"
@@ -140,25 +140,33 @@ export default function ImportPage() {
 
         <button
           disabled={sending}
-          className="rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
+          className="rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-60"
         >
           {sending ? "Uploading..." : "Upload"}
         </button>
       </form>
 
       {result && result.imported > 0 && (
-        <p className="rounded-lg bg-approved-bg p-4 text-sm text-approved">
-          Done. {result.imported} leave {result.imported === 1 ? "record was" : "records were"}{" "}
-          imported as approved.
-        </p>
+        <div className="rounded-lg bg-approved-bg p-4 text-sm text-approved">
+          <p>{successText(result.imported)}</p>
+          {result.created && result.created.length > 0 && (
+            <ul className="mt-2 list-disc pl-5">
+              {result.created.map((c) => (
+                <li key={c.employeeCode}>
+                  {c.employeeCode}: {c.name}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
 
       {result && result.errors.length > 0 && (
-        <section className="rounded-xl border border-line bg-surface p-5">
-          <h2 className="text-lg font-semibold text-rejected">
+        <div className="rounded-lg border border-line p-4">
+          <h3 className="font-semibold text-rejected">
             Nothing was imported. Please fix these {result.errors.length}{" "}
             {result.errors.length === 1 ? "problem" : "problems"} and upload again.
-          </h2>
+          </h3>
           <ul className="mt-3 divide-y divide-line text-sm">
             {result.errors.map((er, i) => (
               <li key={i} className="flex gap-3 py-2">
@@ -169,7 +177,134 @@ export default function ImportPage() {
               </li>
             ))}
           </ul>
-        </section>
+        </div>
+      )}
+    </section>
+  );
+}
+
+type Tab = "leaves" | "employees" | "holidays";
+
+export default function ImportPage() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [tab, setTab] = useState<Tab>("leaves");
+
+  useEffect(() => {
+    setSession(getSession());
+  }, []);
+
+  if (!session) {
+    return <p className="text-muted">Loading...</p>;
+  }
+
+  if (session.role !== "HR") {
+    return (
+      <div className="rounded-xl border border-dashed border-line p-10 text-center text-muted">
+        The import is only available to HR.
+      </div>
+    );
+  }
+
+  const tabs: { key: Tab; label: string }[] = [
+    { key: "leaves", label: "Leave history" },
+    { key: "employees", label: "Employees (onboarding and offboarding)" },
+    { key: "holidays", label: "Festival dates" },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <section>
+        <h1 className="text-3xl font-semibold tracking-tight">Import</h1>
+        <p className="mt-1 text-muted">
+          Upload a .csv or .xlsx file. Choose what you want to import.
+        </p>
+      </section>
+
+      <div className="flex flex-wrap gap-2">
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            onClick={() => setTab(t.key)}
+            className={`rounded-full border px-4 py-2 text-sm font-medium ${
+              tab === t.key
+                ? "border-transparent bg-sky-700 text-white"
+                : "border-line bg-surface hover:bg-bg"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "leaves" && (
+        <UploadBox
+          title="Historical leave records"
+          intro="Upload past leave of employees. Imported records are saved as approved."
+          headers={["employee_id", "leave_type", "from_date", "to_date", "reason"]}
+          example={["EMP004", "Paid Off", "2025-03-10", "2025-03-11", "Family function"]}
+          notes={[
+            "Leave types: Paid Off, Medical Reason, Government Holiday, Loss of Pay.",
+            "Dates look like 2025-03-10 (or 10-03-2025). Past years are allowed here.",
+          ]}
+          templateName="leave-history-template.csv"
+          templateText={
+            "employee_id,leave_type,from_date,to_date,reason\nEMP004,Paid Off,2025-03-10,2025-03-11,Family function\n"
+          }
+          successText={(n) => `Done. ${n} leave ${n === 1 ? "record was" : "records were"} imported as approved.`}
+          onUpload={importLeaves}
+        />
+      )}
+
+      {tab === "employees" && (
+        <div className="space-y-6">
+          <UploadBox
+            title="Onboarding: new employees"
+            intro="Add new joiners. Employee IDs are created automatically. Each person signs in with the ID and the temporary password."
+            headers={["name", "email", "department", "role", "manager_employee_id", "temporary_password"]}
+            example={["Asha Patil", "asha.patil@example.com", "Engineering", "EMPLOYEE", "EMP002", "Welcome@123"]}
+            notes={[
+              "Departments: Engineering, Human Resources, Sales, Finance. Roles: EMPLOYEE, MANAGER, HR.",
+              "Leave manager_employee_id empty if the person has no manager. The password needs at least 8 characters.",
+            ]}
+            templateName="onboarding-template.csv"
+            templateText={
+              "name,email,department,role,manager_employee_id,temporary_password\nAsha Patil,asha.patil@example.com,Engineering,EMPLOYEE,EMP002,Welcome@123\n"
+            }
+            successText={(n) => `Done. ${n} ${n === 1 ? "employee was" : "employees were"} added.`}
+            onUpload={importOnboard}
+          />
+          <UploadBox
+            title="Offboarding: employees who are leaving"
+            intro="The person can no longer sign in and disappears from the employee list. Their leave records are kept."
+            headers={["employee_id", "last_working_date"]}
+            example={["EMP009", "2026-12-31"]}
+            notes={[
+              "A manager with active team members cannot be offboarded unless the team is in the same file.",
+              "You cannot offboard yourself.",
+            ]}
+            templateName="offboarding-template.csv"
+            templateText={"employee_id,last_working_date\nEMP009,2026-12-31\n"}
+            successText={(n) => `Done. ${n} ${n === 1 ? "employee was" : "employees were"} offboarded.`}
+            onUpload={importOffboard}
+          />
+        </div>
+      )}
+
+      {tab === "holidays" && (
+        <UploadBox
+          title="Festival dates"
+          intro="Add government holiday dates, for example the full list for a new year."
+          headers={["holiday_name", "date"]}
+          example={["Republic Day", "2028-01-26"]}
+          notes={[
+            "A date that is already in the list is refused.",
+            "Employees choose from these holidays on the Government holidays page.",
+          ]}
+          templateName="festival-dates-template.csv"
+          templateText={"holiday_name,date\nRepublic Day,2028-01-26\n"}
+          successText={(n) => `Done. ${n} ${n === 1 ? "holiday was" : "holidays were"} added.`}
+          onUpload={importHolidays}
+        />
       )}
     </div>
   );

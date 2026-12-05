@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, Leave, LeaveType, Session, getSession } from "@/lib/api";
-import { StatusBadge, leaveTone } from "@/components/ui";
+import { StageBadge, StatusBadge, leaveTone } from "@/components/ui";
 
 const field = "rounded-lg border border-line bg-surface px-3 py-2 text-sm";
 
@@ -151,6 +151,11 @@ export default function MyLeavePage() {
                       {l.days === 1 ? "day" : "days"})
                     </div>
                     <div className="text-sm">{l.reason}</div>
+                                        {l.managerReason && l.stage === "WAITING_HR" && (
+                      <div className="mt-1 text-sm text-muted">
+                        Manager approved: {l.managerReason}
+                      </div>
+                    )}
                     {l.decisionReason && (
                       <div className="mt-1 text-sm text-muted">
                         {l.status === "REJECTED" ? "Rejected" : "Approved"}: {l.decisionReason}
@@ -158,7 +163,10 @@ export default function MyLeavePage() {
                     )}
                   </div>
                 </div>
-                <StatusBadge status={l.status} />
+                <div className="flex flex-col items-end gap-1">
+                  <StatusBadge status={l.status} />
+                  <StageBadge stage={l.stage} />
+                </div>
               </li>
             ))}
           </ul>

@@ -112,6 +112,11 @@ export default function ManagerPage() {
                   {formatRange(l.fromDate, l.toDate)} ({l.days} {l.days === 1 ? "day" : "days"})
                 </div>
                 {l.reason && <div className="mt-1 text-sm">{l.reason}</div>}
+                                {l.days > 5 && (
+                  <div className="mt-1 text-xs font-medium text-sky-700">
+                    Long leave: after you approve, it goes to HR for the final decision.
+                  </div>
+                )}
               </div>
 
               {open?.id === l.id ? (

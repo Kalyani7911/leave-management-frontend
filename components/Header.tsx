@@ -29,7 +29,7 @@ export default function Header() {
   const links: { href: string; label: string }[] = [];
   if (role === "HR") links.push({ href: "/hr", label: "HR Dashboard" });
   links.push({ href: "/", label: role === "HR" ? "My Dashboard" : "Dashboard" });
-  links.push({ href: "/my-leave", label: "Holiday Off" });
+  if (role !== "HR") links.push({ href: "/my-leave", label: "Holiday Off" });
   if (role === "MANAGER") links.push({ href: "/manager", label: "Approvals" });
   if (role === "HR") links.push({ href: "/import", label: "Import" });
 

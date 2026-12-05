@@ -30,10 +30,12 @@ export function clearSession() {
 
 export type Employee = {
   id: number;
+  employeeCode: string;
   name: string;
   email: string;
   role: string;
   department: string;
+  manager: string | null;
 };
 
 export type LeaveType = {
@@ -60,6 +62,8 @@ export type Leave = {
   reason: string;
   status: string;
   decisionReason: string | null;
+  managerReason: string | null;
+  stage: "WAITING_MANAGER" | "WAITING_HR" | null;
 };
 
 export type ApplyLeave = {
@@ -123,6 +127,7 @@ export const api = {
     ),
   allLeaves: (year: number, q: string) =>
     request<Leave[]>(`/api/leaves/all?year=${year}&q=${encodeURIComponent(q)}`),
+  pendingHr: () => request<Leave[]>("/api/leaves/pending/hr"),
   pending: (managerId: number | string) =>
     request<Leave[]>(`/api/leaves/pending?managerId=${managerId}`),
   apply: (data: ApplyLeave) =>
@@ -171,3 +176,45 @@ export async function importLeaves(file: File): Promise<ImportResult> {
   }
   return body as ImportResult;
 }
+
+
+export type EmployeeImportResult = {
+  imported: number;
+  created: { employeeCode: string; name: string }[];
+  errors: { row: number; message: string }[];
+};
+
+async function upload<T>(path: string, file: File): Promise<T> {
+  const session = getSession();
+  const form = new FormData();
+  form.append("file", file);
+
+  const res = await fetch(BASE + path, {
+    method: "POST",
+    headers: session ? { Authorization: `Bearer ${session.token}` } : {},
+    body: form,
+  });
+  const body = await res.json().catch(() => null);
+
+  if (res.status === 401) {
+    clearSession();
+    window.location.href = "/login";
+    throw new Error("Your session has expired. Please sign in again.");
+  }
+  if (res.status === 403) {
+    throw new Error("Only HR can use the import.");
+  }
+  if (!res.ok) {
+    throw new Error(body?.message || "Upload failed");
+  }
+  return body as T;
+}
+
+export const importOnboard = (file: File) =>
+  upload<EmployeeImportResult>("/api/employees/import/onboard", file);
+
+export const importOffboard = (file: File) =>
+  upload<EmployeeImportResult>("/api/employees/import/offboard", file);
+
+export const importHolidays = (file: File) =>
+  upload<ImportResult>("/api/holidays/import", file);

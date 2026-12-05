@@ -117,3 +117,17 @@ export function Avatar({ name }: { name: string }) {
     </span>
   );
 }
+
+export function StageBadge({ stage }: { stage: string | null }) {
+  if (!stage) return null;
+  const waitingHr = stage === "WAITING_HR";
+  return (
+    <span
+      className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${
+        waitingHr ? "bg-sky-50 text-sky-700" : "bg-pending-bg text-pending"
+      }`}
+    >
+      {waitingHr ? "Waiting for HR" : "Waiting for manager"}
+    </span>
+  );
+}

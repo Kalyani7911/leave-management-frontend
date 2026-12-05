@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+
 import { useEffect, useState } from "react";
 import { api, Employee, Leave, Session, getSession } from "@/lib/api";
 import { Avatar, StatusBadge, leaveTone } from "@/components/ui";
@@ -32,6 +33,7 @@ export default function HrDashboardPage() {
   const [session, setSession] = useState<Session | null>(null);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [records, setRecords] = useState<Leave[]>([]);
+    const [pendingHr, setPendingHr] = useState<Leave[]>([]);
   const [view, setView] = useState<View>("pending");
   const [open, setOpen] = useState<{ id: number; action: "approve" | "reject" } | null>(null);
   const [error, setError] = useState("");
@@ -40,6 +42,7 @@ export default function HrDashboardPage() {
   async function load() {
     try {
       setRecords(await api.allLeaves(new Date().getFullYear(), ""));
+      setPendingHr(await api.pendingHr());
     } catch (err) {
       setError((err as Error).message);
     }
@@ -91,7 +94,7 @@ export default function HrDashboardPage() {
   }
 
   const today = todayIso();
-  const pending = records.filter((r) => r.status === "PENDING");
+  const pending = pendingHr;
   const approved = records.filter((r) => r.status === "APPROVED");
   const onLeaveToday = approved.filter((r) => r.fromDate <= today && r.toDate >= today);
 
@@ -126,12 +129,7 @@ export default function HrDashboardPage() {
             See every employee&apos;s leave, approve requests and import past records.
           </p>
         </div>
-        <Link
-          href="/import"
-          className="rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-800"
-        >
-          Import leave records
-        </Link>
+        
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -168,19 +166,21 @@ export default function HrDashboardPage() {
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               {employees.map((e) => (
-                <div
+                <Link
                   key={e.id}
-                  className="flex items-center gap-4 rounded-xl border border-line bg-surface p-4"
+                  href={`/hr/employee?id=${e.id}`}
+                  className="flex items-center gap-4 rounded-xl border border-line bg-surface p-4 transition hover:-translate-y-0.5 hover:shadow-md"
                 >
                   <Avatar name={e.name} />
-                  <div>
+                  <div className="flex-1">
                     <div className="font-semibold">{e.name}</div>
                     <div className="text-sm text-muted">
-                      {roleLabel(e.role)} · {e.department}
+                      {e.employeeCode} · {roleLabel(e.role)} · {e.department}
                     </div>
                     <div className="text-xs text-muted">{e.email}</div>
                   </div>
-                </div>
+                  <span className="text-xs font-medium text-sky-700">View →</span>
+                </Link>
               ))}
             </div>
           )
@@ -209,6 +209,11 @@ export default function HrDashboardPage() {
                   {formatRange(l.fromDate, l.toDate)} ({l.days} {l.days === 1 ? "day" : "days"})
                 </div>
                 {l.reason && <div className="mt-1 text-sm">{l.reason}</div>}
+                                {l.managerReason && (
+                  <div className="mt-1 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-700">
+                    Manager&apos;s reason for approving: {l.managerReason}
+                  </div>
+                )}
                 {l.decisionReason && (
                   <div className="mt-1 text-sm text-muted">Decision: {l.decisionReason}</div>
                 )}
@@ -218,6 +223,8 @@ export default function HrDashboardPage() {
                 open?.id === l.id ? (
                   <DecisionForm
                     action={open.action}
+                    hrStage={l.stage === "WAITING_HR"}
+                    managerReason={l.managerReason}
                     onConfirm={(reason) => decide(l, open.action, reason)}
                     onCancel={() => setOpen(null)}
                   />

@@ -23,15 +23,40 @@ const field = "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm
 
 export default function DecisionForm({
   action,
+  hrStage = false,
+  managerReason = null,
   onConfirm,
   onCancel,
 }: {
   action: "approve" | "reject";
+  hrStage?: boolean;
+  managerReason?: string | null;
   onConfirm: (reason: string) => Promise<void>;
   onCancel: () => void;
 }) {
   const approving = action === "approve";
-  const reasons = approving ? APPROVE_REASONS : REJECT_REASONS;
+
+  let reasons: string[];
+  if (hrStage) {
+    // HR's final decision on a long leave that the manager has already approved
+    reasons = approving
+      ? [
+          ...(managerReason ? [`Same as manager: ${managerReason}`] : []),
+          "Long leave is within company policy",
+          "Team has planned for the absence",
+          "Other",
+        ]
+      : [
+          "Long absence not suitable at this time",
+          "Not enough notice for a long leave",
+          "Business requirement",
+          "Disagree with the manager's approval",
+          "Other",
+        ];
+  } else {
+    reasons = approving ? APPROVE_REASONS : REJECT_REASONS;
+  }
+
   const [choice, setChoice] = useState("");
   const [other, setOther] = useState("");
   const [busy, setBusy] = useState(false);
@@ -57,6 +82,7 @@ export default function DecisionForm({
     >
       <label className="block text-sm font-medium">
         {approving ? "Reason for approving" : "Reason for rejecting"}
+        {hrStage && " (long leave)"}
       </label>
       <select
         required
