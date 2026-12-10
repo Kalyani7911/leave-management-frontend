@@ -197,10 +197,10 @@ export default function ImportPage() {
     return <p className="text-muted">Loading...</p>;
   }
 
-  if (session.role !== "HR") {
+  if (session.role !== "HR" && session.role !== "ADMIN") {
     return (
       <div className="rounded-xl border border-dashed border-line p-10 text-center text-muted">
-        The import is only available to HR.
+        The import is only available to HR and ADMIN.
       </div>
     );
   }
@@ -214,7 +214,7 @@ export default function ImportPage() {
   return (
     <div className="space-y-6">
       <section>
-        <h1 className="text-3xl font-semibold tracking-tight">Import</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Import organizational data</h1>
         <p className="mt-1 text-muted">
           Upload a .csv or .xlsx file. Choose what you want to import.
         </p>
@@ -260,30 +260,32 @@ export default function ImportPage() {
           <UploadBox
             title="Onboarding: new employees"
             intro="Add new joiners. Employee IDs are created automatically. Each person signs in with the ID and the temporary password."
-            headers={["name", "email", "department", "role", "manager_employee_id", "temporary_password"]}
-            example={["Asha Patil", "asha.patil@example.com", "Engineering", "EMPLOYEE", "EMP002", "Welcome@123"]}
+            headers={["name", "email", "department", "role", "manager_employee_id", "temporary_password", "employee_type", "onboarding_date"]}
+            example={["Asha Patil", "asha.patil@example.com", "Engineering", "EMPLOYEE", "EMP002", "Welcome@123", "PERMANENT", "2026-12-14"]}
             notes={[
               "Departments: Engineering, Human Resources, Sales, Finance. Roles: EMPLOYEE, MANAGER, HR.",
               "Leave manager_employee_id empty if the person has no manager. The password needs at least 8 characters.",
+                            "employee_type: PERMANENT, CONTRACT, INTERN or CONSULTANT (empty means Permanent). onboarding_date: empty means today.",
             ]}
             templateName="onboarding-template.csv"
             templateText={
-              "name,email,department,role,manager_employee_id,temporary_password\nAsha Patil,asha.patil@example.com,Engineering,EMPLOYEE,EMP002,Welcome@123\n"
+              "name,email,department,role,manager_employee_id,temporary_password,employee_type,onboarding_date\nAsha Patil,asha.patil@example.com,Engineering,EMPLOYEE,EMP002,Welcome@123,PERMANENT,2026-12-14\n"
             }
             successText={(n) => `Done. ${n} ${n === 1 ? "employee was" : "employees were"} added.`}
             onUpload={importOnboard}
           />
-          <UploadBox
+                    <UploadBox
             title="Offboarding: employees who are leaving"
             intro="The person can no longer sign in and disappears from the employee list. Their leave records are kept."
-            headers={["employee_id", "last_working_date"]}
-            example={["EMP009", "2026-12-31"]}
+            headers={["employee_id", "last_working_date", "reason"]}
+            example={["EMP009", "2026-12-31", "Resignation"]}
             notes={[
               "A manager with active team members cannot be offboarded unless the team is in the same file.",
               "You cannot offboard yourself.",
+              "reason: Resignation, End of contract, Termination, Retirement or Absconding (HR can add more in Dropdown list details).",
             ]}
             templateName="offboarding-template.csv"
-            templateText={"employee_id,last_working_date\nEMP009,2026-12-31\n"}
+            templateText={"employee_id,last_working_date,reason\nEMP009,2026-12-31,Resignation\n"}
             successText={(n) => `Done. ${n} ${n === 1 ? "employee was" : "employees were"} offboarded.`}
             onUpload={importOffboard}
           />

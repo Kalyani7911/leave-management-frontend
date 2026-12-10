@@ -25,6 +25,12 @@ const demos = [
     code: "EMP001",
     style: "bg-rose-50 text-rose-700 hover:bg-rose-100",
   },
+    {
+    role: "Admin",
+    name: "Sanjay Mehta",
+    code: "ADM001",
+    style: "bg-slate-100 text-slate-700 hover:bg-slate-200",
+  },
 ];
 
 export default function LoginPage() {
@@ -42,7 +48,9 @@ export default function LoginPage() {
       const session = await api.login(employeeCode.trim(), password);
       saveSession(session);
       //router.push(session.role === "MANAGER" ? "/manager" : "/");
-            router.push(session.role === "HR" ? "/hr" : session.role === "MANAGER" ? "/manager" : "/");
+            router.push(
+        session.role === "ADMIN" ? "/admin" : session.role === "HR" ? "/hr" : session.role === "MANAGER" ? "/manager" : "/"
+      );
     } catch (err) {
       setError((err as Error).message);
     } finally {

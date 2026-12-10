@@ -36,6 +36,13 @@ export type Employee = {
   role: string;
   department: string;
   manager: string | null;
+  employeeType: string;
+  joiningDate: string;
+  lastWorkingDate: string | null;
+  active: boolean;
+  remarks: { id: number; label: string }[];
+  offboardReason: string | null;
+  remarksSubmitted: boolean;
 };
 
 export type LeaveType = {
@@ -125,7 +132,13 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ employeeCode, password }),
     }),
-  employees: () => request<Employee[]>("/api/employees"),
+  employees: (status: "active" | "offboarded" | "all" = "active") =>
+    request<Employee[]>(`/api/employees?status=${status}`),
+  setRemarks: (id: number, optionIds: number[]) =>
+    request<Employee>(`/api/employees/${id}/remarks`, {
+      method: "PUT",
+      body: JSON.stringify({ optionIds }),
+    }),
 
     reasons: () => request<ReasonItem[]>("/api/reasons"),
   allReasons: () => request<ReasonItem[]>("/api/reasons/all"),
@@ -148,6 +161,13 @@ export const api = {
   allLeaves: (year: number, q: string) =>
     request<Leave[]>(`/api/leaves/all?year=${year}&q=${encodeURIComponent(q)}`),
   pendingHr: () => request<Leave[]>("/api/leaves/pending/hr"),
+    pendingAdmin: () => request<Leave[]>("/api/leaves/pending/admin"),
+  hrUsers: () => request<Employee[]>("/api/admin/hr-users"),
+  createHr: (data: { name: string; email: string; department: string; password: string }) =>
+    request<Employee>("/api/admin/hr-users", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
   pending: (managerId: number | string) =>
     request<Leave[]>(`/api/leaves/pending?managerId=${managerId}`),
   apply: (data: ApplyLeave) =>

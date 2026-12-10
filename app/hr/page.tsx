@@ -32,6 +32,8 @@ function roleLabel(role: string) {
 export default function HrDashboardPage() {
   const [session, setSession] = useState<Session | null>(null);
   const [employees, setEmployees] = useState<Employee[]>([]);
+    const [empStatus, setEmpStatus] = useState<"active" | "offboarded" | "all">("active");
+  const [headcount, setHeadcount] = useState(0);
   const [records, setRecords] = useState<Leave[]>([]);
     const [pendingHr, setPendingHr] = useState<Leave[]>([]);
   const [view, setView] = useState<View>("pending");
@@ -53,11 +55,15 @@ export default function HrDashboardPage() {
     if (!current) return;
     setSession(current);
     if (current.role === "HR") {
-      api.employees().then(setEmployees).catch((e) => setError(e.message));
+      api.employees("active").then((a) => setHeadcount(a.length)).catch((e) => setError(e.message));
       load();
     }
   }, []);
-
+    useEffect(() => {
+    if (session?.role === "HR" || session?.role === "ADMIN") {
+      api.employees(empStatus).then(setEmployees).catch((e) => setError(e.message));
+    }
+  }, [session, empStatus]);
   async function decide(leave: Leave, action: "approve" | "reject", reason: string) {
     setError("");
     setMessage("");
@@ -99,7 +105,7 @@ export default function HrDashboardPage() {
   const onLeaveToday = approved.filter((r) => r.fromDate <= today && r.toDate >= today);
 
   const cards: { key: View; label: string; value: number; style: string }[] = [
-    { key: "employees", label: "Employees", value: employees.length, style: "bg-sky-50 text-sky-700" },
+        { key: "employees", label: "All employees", value: headcount, style: "bg-sky-50 text-sky-700" },
     { key: "pending", label: "Waiting for approval", value: pending.length, style: "bg-amber-50 text-amber-700" },
     { key: "approved", label: "Approved this year", value: approved.length, style: "bg-emerald-50 text-emerald-700" },
     { key: "today", label: "On leave today", value: onLeaveToday.length, style: "bg-violet-50 text-violet-700" },
@@ -158,33 +164,106 @@ export default function HrDashboardPage() {
       <section id="details" className="scroll-mt-6 space-y-3">
         <h2 className="text-lg font-semibold">{titles[view]}</h2>
 
-        {view === "employees" ? (
-          employees.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">
-              {emptyText.employees}
-            </p>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {employees.map((e) => (
-                <Link
-                  key={e.id}
-                  href={`/hr/employee?id=${e.id}`}
-                  className="flex items-center gap-4 rounded-xl border border-line bg-surface p-4 transition hover:-translate-y-0.5 hover:shadow-md"
-                >
-                  <Avatar name={e.name} />
-                  <div className="flex-1">
-                    <div className="font-semibold">{e.name}</div>
-                    <div className="text-sm text-muted">
-                      {e.employeeCode} · {roleLabel(e.role)} · {e.department}
-                    </div>
-                    <div className="text-xs text-muted">{e.email}</div>
-                  </div>
-                  <span className="text-xs font-medium text-sky-700">View →</span>
-                </Link>
-              ))}
+               {view === "employees" ? (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <label htmlFor="empStatus" className="text-sm text-muted">
+                Show
+              </label>
+              <select
+                id="empStatus"
+                className="rounded-lg border border-line bg-surface px-3 py-2 text-sm"
+                value={empStatus}
+                onChange={(e) => setEmpStatus(e.target.value as "active" | "offboarded" | "all")}
+              >
+                <option value="active">Current employees</option>
+                <option value="offboarded">Offboarded employees</option>
+                <option value="all">All employees</option>
+              </select>
+              <span className="text-sm text-muted">{employees.length} shown</span>
             </div>
-          )
-        ) : list.length === 0 ? (
+
+            {employees.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">
+                No employees in this list.
+              </p>
+            ) : (
+              <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+                <table className="w-full min-w-[56rem] text-left text-sm">
+                  <thead className="border-b border-line text-muted">
+                    <tr>
+                      <th className="p-3 font-medium">Employee</th>
+                      <th className="p-3 font-medium">Type</th>
+                      <th className="p-3 font-medium">Onboarded</th>
+                      <th className="p-3 font-medium">Last working day</th>
+                      <th className="p-3 font-medium">Status</th>
+                      <th className="p-3 font-medium">Remarks</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {employees.map((e) => (
+                      <tr key={e.id} className="hover:bg-bg">
+                        <td className="p-3">
+                          <Link
+                            href={`/hr/employee?id=${e.id}`}
+                            className="flex items-center gap-3"
+                          >
+                            <Avatar name={e.name} />
+                            <span>
+                              <span className="block font-semibold text-sky-700 hover:underline">
+                                {e.name}
+                              </span>
+                              <span className="block text-xs text-muted">
+                                {e.employeeCode} · {roleLabel(e.role)} · {e.department}
+                              </span>
+                            </span>
+                          </Link>
+                        </td>
+                        <td className="p-3">
+                          {e.employeeType.charAt(0) + e.employeeType.slice(1).toLowerCase()}
+                        </td>
+                        <td className="p-3">{e.joiningDate}</td>
+                                                <td className="p-3">
+                          {e.lastWorkingDate ?? "-"}
+                          {e.offboardReason && (
+                            <div className="text-xs text-muted">{e.offboardReason}</div>
+                          )}
+                        </td>
+                        <td className="p-3">
+                          <span
+                            className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                              e.active
+                                ? "bg-approved-bg text-approved"
+                                : "bg-rejected-bg text-rejected"
+                            }`}
+                          >
+                            {e.active ? "Active" : "Offboarded"}
+                          </span>
+                        </td>
+                        <td className="p-3">
+                          {e.remarks.length === 0 ? (
+                            <span className="text-muted">-</span>
+                          ) : (
+                            <div className="flex flex-wrap gap-1">
+                              {e.remarks.map((r) => (
+                                <span
+                                  key={r.id}
+                                  className="rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700"
+                                >
+                                  {r.label}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+          ) : list.length === 0 ? (
           <p className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">
             {emptyText[view]}
           </p>

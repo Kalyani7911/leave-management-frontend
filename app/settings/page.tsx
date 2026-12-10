@@ -10,6 +10,8 @@ const SECTIONS: { kind: string; title: string; help: string }[] = [
   { kind: "REJECT", title: "Reasons for rejecting (manager)", help: "Shown to managers when they reject a leave." },
   { kind: "HR_APPROVE", title: "Reasons for approving a long leave (HR)", help: "Shown to HR when approving a long leave." },
   { kind: "HR_REJECT", title: "Reasons for rejecting a long leave (HR)", help: "Shown to HR when rejecting a long leave." },
+    { kind: "REMARK", title: "Employee remarks", help: "Remarks HR can tick on an employee's profile." },
+      { kind: "OFFBOARD", title: "Reasons for offboarding", help: "Allowed values for the reason column in the offboarding file." },
 ];
 
 function ReasonList({
@@ -100,7 +102,7 @@ export default function SettingsPage() {
   useEffect(() => {
     const current = getSession();
     setSession(current);
-    if (current?.role === "HR") {
+    if ((current?.role === "HR" || current?.role === "ADMIN")) {
       api.allReasons().then(setAll).catch((e) => setError(e.message));
       api.leaveTypes().then(setTypes).catch((e) => setError(e.message));
     }
@@ -120,7 +122,7 @@ export default function SettingsPage() {
     return <p className="text-muted">Loading...</p>;
   }
 
-  if (session.role !== "HR") {
+  if (session.role !== "HR" && session.role !== "ADMIN") {
     return (
       <div className="rounded-xl border border-dashed border-line p-10 text-center text-muted">
         Settings are only available to HR.
@@ -135,7 +137,7 @@ export default function SettingsPage() {
   return (
     <div className="space-y-8">
       <section>
-        <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Dropdown list details</h1>
         <p className="mt-1 text-muted">
           Edit the dropdown lists. You can add new items and archive old ones. Nothing is deleted:
           archived items disappear from the dropdowns, but old records keep them, and you can
