@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, Balance, Employee, Leave, ReasonItem, Session, getSession } from "@/lib/api";
+import { api, Balance, Employee, Leave, Session, getSession } from "@/lib/api";
 import { Avatar, DayBlocks, StageBadge, StatusBadge, leaveTone } from "@/components/ui";
 
 const field = "rounded-lg border border-line bg-surface px-3 py-2 text-sm";
@@ -16,15 +16,18 @@ function formatRange(from: string, to: string) {
 }
 
 function roleLabel(role: string) {
-  return role === "HR" || role === "ADMIN"
-    ? role === "HR"
-      ? "HR"
-      : "Admin"
-    : role.charAt(0) + role.slice(1).toLowerCase();
+  return role === "HR" ? "HR" : role === "ADMIN" ? "Admin" : role.charAt(0) + role.slice(1).toLowerCase();
 }
 
 function typeLabel(type: string) {
   return type.charAt(0) + type.slice(1).toLowerCase();
+}
+
+function todayIso() {
+  const d = new Date();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${m}-${day}`;
 }
 
 export default function EmployeeProfilePage() {
@@ -36,14 +39,17 @@ export default function EmployeeProfilePage() {
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [balances, setBalances] = useState<Balance[]>([]);
   const [leaves, setLeaves] = useState<Leave[]>([]);
-  const [remarkOptions, setRemarkOptions] = useState<ReasonItem[]>([]);
-  const [selected, setSelected] = useState<number[]>([]);
-  const [savingRemarks, setSavingRemarks] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [offOpen, setOffOpen] = useState(false);
+  const [offDate, setOffDate] = useState("");
+  const [offReason, setOffReason] = useState("");
+  const [offReasons, setOffReasons] = useState<string[]>([]);
+  const [offBusy, setOffBusy] = useState(false);
 
+  const allowed =
+    session?.role === "HR" || session?.role === "ADMIN" || session?.role === "MANAGER";
   const isHrUser = session?.role === "HR" || session?.role === "ADMIN";
-  const allowed = isHrUser || session?.role === "MANAGER";
 
   useEffect(() => {
     const y = new Date().getFullYear();
@@ -57,17 +63,9 @@ export default function EmployeeProfilePage() {
     if (!allowed || !employeeId) return;
     api
       .employees("all")
-      .then((all) => {
-        const found = all.find((e) => String(e.id) === employeeId) ?? null;
-        setEmployee(found);
-        setSelected(found ? found.remarks.map((r) => r.id) : []);
-      })
+      .then((all) => setEmployee(all.find((e) => String(e.id) === employeeId) ?? null))
       .catch((e) => setError(e.message));
     api.balance(employeeId).then(setBalances).catch((e) => setError(e.message));
-    api
-      .reasons()
-      .then((all) => setRemarkOptions(all.filter((r) => r.kind === "REMARK")))
-      .catch((e) => setError(e.message));
   }, [allowed, employeeId]);
 
   useEffect(() => {
@@ -80,25 +78,34 @@ export default function EmployeeProfilePage() {
       .finally(() => setLoading(false));
   }, [allowed, employeeId, year]);
 
-  function toggleRemark(id: number) {
-    setSelected((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
-  }
+  useEffect(() => {
+    if (!isHrUser) return;
+    api
+      .reasons()
+      .then((all) => setOffReasons(all.filter((r) => r.kind === "OFFBOARD").map((r) => r.label)))
+      .catch((e) => setError(e.message));
+  }, [isHrUser]);
 
-  async function submitRemarks() {
+  async function submitOffboard(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
     if (!employee) return;
-    if (!window.confirm("Submit these remarks? You cannot change them after submitting.")) {
+    if (
+      !window.confirm(
+        `Offboard ${employee.name} (${employee.employeeCode})? They will no longer be able to sign in.`
+      )
+    ) {
       return;
     }
-    setSavingRemarks(true);
+    setOffBusy(true);
     setError("");
     try {
-      const updated = await api.setRemarks(employee.id, selected);
+      const updated = await api.offboard(employee.id, offDate, offReason);
       setEmployee(updated);
-      setSelected(updated.remarks.map((r) => r.id));
+      setOffOpen(false);
     } catch (err) {
       setError((err as Error).message);
     } finally {
-      setSavingRemarks(false);
+      setOffBusy(false);
     }
   }
 
@@ -132,7 +139,13 @@ export default function EmployeeProfilePage() {
 
   const years = Array.from({ length: 7 }, (_, i) => thisYear + 1 - i);
   const sortedBalances = [...balances].sort((a, b) => a.leaveType.localeCompare(b.leaveType));
-  const locked = employee?.remarksSubmitted ?? false;
+  const canOffboard =
+    !!employee &&
+    employee.active &&
+    isHrUser &&
+    employee.role !== "ADMIN" &&
+    employee.id !== session.employeeId &&
+    (employee.role !== "HR" || session.role === "ADMIN");
 
   return (
     <div className="space-y-6">
@@ -159,16 +172,83 @@ export default function EmployeeProfilePage() {
                 </p>
               </div>
             </div>
-            <span
-              className={`rounded-full px-4 py-1.5 text-sm font-semibold ${
-                employee.active
-                  ? "bg-approved-bg text-approved"
-                  : "bg-rejected-bg text-rejected"
-              }`}
-            >
-              {employee.active ? "Active" : "Offboarded"}
-            </span>
+            <div className="flex flex-wrap items-center gap-3">
+              {canOffboard && !offOpen && (
+                <button
+                  onClick={() => {
+                    setOffDate(todayIso());
+                    setOffReason("");
+                    setOffOpen(true);
+                  }}
+                  className="rounded-lg border border-rejected/40 px-4 py-2 text-sm font-semibold text-rejected hover:bg-rejected-bg"
+                >
+                  Offboard employee
+                </button>
+              )}
+              <span
+                className={`rounded-full px-4 py-1.5 text-sm font-semibold ${
+                  employee.active
+                    ? "bg-approved-bg text-approved"
+                    : "bg-rejected-bg text-rejected"
+                }`}
+              >
+                {employee.active ? "Active" : "Inactive"}
+              </span>
+            </div>
           </div>
+
+          {offOpen && (
+            <form
+              onSubmit={submitOffboard}
+              className="mt-4 grid gap-4 rounded-xl border border-t-4 border-line border-t-rejected bg-surface p-5 md:grid-cols-3"
+            >
+              <div>
+                <label className="mb-1 block text-sm text-muted">Last working day</label>
+                <input
+                  required
+                  type="date"
+                  className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm"
+                  value={offDate}
+                  onChange={(e) => setOffDate(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-sm text-muted">Reason for leaving</label>
+                <select
+                  required
+                  className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm"
+                  value={offReason}
+                  onChange={(e) => setOffReason(e.target.value)}
+                >
+                  <option value="">Choose a reason</option>
+                  {offReasons.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex items-end gap-2">
+                <button
+                  disabled={offBusy}
+                  className="rounded-lg bg-rejected px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                >
+                  {offBusy ? "Saving..." : "Confirm offboard"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOffOpen(false)}
+                  className="rounded-lg border border-line px-4 py-2 text-sm font-medium hover:bg-bg"
+                >
+                  Cancel
+                </button>
+              </div>
+              <p className="text-xs text-muted md:col-span-3">
+                The person becomes inactive and can no longer sign in. Their leave records are kept.
+                A manager with active team members cannot be offboarded until the team is reassigned.
+              </p>
+            </form>
+          )}
 
           <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-3 lg:grid-cols-4">
             <div>
@@ -196,76 +276,34 @@ export default function EmployeeProfilePage() {
               <dd className="font-medium">{employee.lastWorkingDate ?? "-"}</dd>
             </div>
             <div>
-              <dt className="text-muted">Offboarding reason</dt>
+              <dt className="text-muted">Reason for leaving</dt>
               <dd className="font-medium">{employee.offboardReason ?? "-"}</dd>
             </div>
             <div>
               <dt className="text-muted">Status</dt>
-              <dd className="font-medium">{employee.active ? "Active" : "Offboarded"}</dd>
+              <dd className="font-medium">{employee.active ? "Active" : "Inactive"}</dd>
             </div>
           </dl>
 
           <div className="mt-6 border-t border-line pt-5">
-            <div className="flex flex-wrap items-center gap-3">
-              <h2 className="font-semibold">Remarks</h2>
-              {locked && (
-                <span className="rounded-full bg-bg px-3 py-1 text-xs font-semibold text-muted">
-                  Submitted · cannot be changed
-                </span>
+            <h2 className="font-semibold">Remarks</h2>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {employee.remarks.length === 0 ? (
+                <span className="text-sm text-muted">No remarks recorded.</span>
+              ) : (
+                employee.remarks.map((r) => (
+                  <span
+                    key={r.id}
+                    className="rounded-full bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700"
+                  >
+                    {r.label}
+                  </span>
+                ))
               )}
             </div>
-
-            {locked || !isHrUser ? (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {employee.remarks.length === 0 ? (
-                  <span className="text-sm text-muted">
-                    {isHrUser && !locked ? "No remarks." : "No remarks recorded."}
-                  </span>
-                ) : (
-                  employee.remarks.map((r) => (
-                    <span
-                      key={r.id}
-                      className="rounded-full bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700"
-                    >
-                      {r.label}
-                    </span>
-                  ))
-                )}
-              </div>
-            ) : (
-              <>
-                <p className="mt-1 text-sm text-muted">
-                  Tick every remark that applies, then submit. You can submit only once.
-                </p>
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  {remarkOptions.map((o) => (
-                    <label
-                      key={o.id}
-                      className="flex items-center gap-3 rounded-lg border border-line px-3 py-2 text-sm"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selected.includes(o.id)}
-                        onChange={() => toggleRemark(o.id)}
-                      />
-                      <span>{o.label}</span>
-                    </label>
-                  ))}
-                  {remarkOptions.length === 0 && (
-                    <p className="text-sm text-muted">No remarks have been set up yet.</p>
-                  )}
-                </div>
-                <div className="mt-3">
-                  <button
-                    onClick={submitRemarks}
-                    disabled={savingRemarks}
-                    className="rounded-lg bg-sky-700 px-5 py-2 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-60"
-                  >
-                    {savingRemarks ? "Submitting..." : "Submit remarks"}
-                  </button>
-                </div>
-              </>
-            )}
+            <p className="mt-2 text-xs text-muted">
+              Remarks are recorded when the employee is onboarded and cannot be changed.
+            </p>
           </div>
         </section>
       )}

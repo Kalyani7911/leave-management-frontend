@@ -141,6 +141,11 @@ export const api = {
     }),
 
     reasons: () => request<ReasonItem[]>("/api/reasons"),
+      offboard: (id: number, lastWorkingDate: string, reason: string) =>
+    request<Employee>(`/api/employees/${id}/offboard`, {
+      method: "POST",
+      body: JSON.stringify({ lastWorkingDate, reason }),
+    }),
   allReasons: () => request<ReasonItem[]>("/api/reasons/all"),
   addReason: (kind: string, label: string, category?: string) =>
     request<ReasonItem>("/api/reasons", {

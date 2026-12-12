@@ -30,7 +30,7 @@ export default function HolidaysPage() {
     if (
       action === "submit" &&
       !window.confirm(
-        `Submit "${h.name}" as ${h.choice === "AVAIL" ? "Avail" : "Not avail"}? You cannot change it after submitting.`
+        `Submit "${h.name}" as ${h.choice === "AVAIL" ? "Avail" : "Not availed"}? You cannot change it after submitting.`
       )
     ) {
       return;
@@ -71,7 +71,7 @@ export default function HolidaysPage() {
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Government holidays</h1>
           <p className="mt-1 text-muted">
-            Choose Avail or Not avail, then press Submit. A submitted choice cannot be changed.{" "}
+            Choose Avail or Not availed, then press Submit. A submitted choice cannot be changed.{" "}
             {availed} of 10 availed in {year}.
           </p>
         </div>
@@ -152,7 +152,7 @@ export default function HolidaysPage() {
                           : "border border-line hover:bg-rejected-bg"
                       }`}
                     >
-                      Not avail
+                      Not availed
                     </button>
                     <button
                       disabled={busy === h.id || !h.choice}

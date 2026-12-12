@@ -260,16 +260,17 @@ export default function ImportPage() {
           <UploadBox
             title="Onboarding: new employees"
             intro="Add new joiners. Employee IDs are created automatically. Each person signs in with the ID and the temporary password."
-            headers={["name", "email", "department", "role", "manager_employee_id", "temporary_password", "employee_type", "onboarding_date"]}
-            example={["Asha Patil", "asha.patil@example.com", "Engineering", "EMPLOYEE", "EMP002", "Welcome@123", "PERMANENT", "2026-12-14"]}
+            headers={["name", "email", "department", "role", "manager_employee_id", "temporary_password", "employee_type", "onboarding_date", "remarks"]}
+            example={["Asha Patil", "asha.patil@example.com", "Engineering", "EMPLOYEE", "EMP002", "Welcome@123", "PERMANENT", "2026-12-14", "Joined with referral;Insurance applicable"]}
             notes={[
               "Departments: Engineering, Human Resources, Sales, Finance. Roles: EMPLOYEE, MANAGER, HR.",
               "Leave manager_employee_id empty if the person has no manager. The password needs at least 8 characters.",
                             "employee_type: PERMANENT, CONTRACT, INTERN or CONSULTANT (empty means Permanent). onboarding_date: empty means today.",
+                                          "remarks (optional): remark names separated by a semicolon, for example Joined with referral;Insurance applicable. Remarks are saved once and cannot be changed later.",
             ]}
             templateName="onboarding-template.csv"
             templateText={
-              "name,email,department,role,manager_employee_id,temporary_password,employee_type,onboarding_date\nAsha Patil,asha.patil@example.com,Engineering,EMPLOYEE,EMP002,Welcome@123,PERMANENT,2026-12-14\n"
+              "name,email,department,role,manager_employee_id,temporary_password,employee_type,onboarding_date,remarks\nAsha Patil,asha.patil@example.com,Engineering,EMPLOYEE,EMP002,Welcome@123,PERMANENT,2026-12-14,Joined with referral;Insurance applicable\n"
             }
             successText={(n) => `Done. ${n} ${n === 1 ? "employee was" : "employees were"} added.`}
             onUpload={importOnboard}

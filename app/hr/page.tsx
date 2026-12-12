@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-
-import { useEffect, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { api, Employee, Leave, Session, getSession } from "@/lib/api";
 import { Avatar, StatusBadge, leaveTone } from "@/components/ui";
 import DecisionForm from "@/components/DecisionForm";
 import RecordsTable from "@/components/RecordsTable";
 
 type View = "employees" | "pending" | "approved" | "today";
+type EmpStatus = "active" | "offboarded" | "all";
+
+const field = "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm";
 
 function formatRange(from: string, to: string) {
   const f = new Date(from + "T00:00:00");
@@ -26,25 +28,49 @@ function todayIso() {
 }
 
 function roleLabel(role: string) {
-  return role === "HR" ? "HR" : role.charAt(0) + role.slice(1).toLowerCase();
+  return role === "HR" ? "HR" : role === "ADMIN" ? "Admin" : role.charAt(0) + role.slice(1).toLowerCase();
+}
+
+function typeLabel(type: string) {
+  return type.charAt(0) + type.slice(1).toLowerCase();
 }
 
 export default function HrDashboardPage() {
   const [session, setSession] = useState<Session | null>(null);
   const [employees, setEmployees] = useState<Employee[]>([]);
-    const [empStatus, setEmpStatus] = useState<"active" | "offboarded" | "all">("active");
-  const [headcount, setHeadcount] = useState(0);
+  const [activeList, setActiveList] = useState<Employee[]>([]);
+  const [empStatus, setEmpStatus] = useState<EmpStatus>("active");
   const [records, setRecords] = useState<Leave[]>([]);
-    const [pendingHr, setPendingHr] = useState<Leave[]>([]);
+  const [pendingHr, setPendingHr] = useState<Leave[]>([]);
   const [view, setView] = useState<View>("pending");
   const [open, setOpen] = useState<{ id: number; action: "approve" | "reject" } | null>(null);
+  const [offReasons, setOffReasons] = useState<string[]>([]);
+  const [offOpen, setOffOpen] = useState(false);
+  const [offForm, setOffForm] = useState({ employeeId: "", date: "", reason: "" });
+  const [offBusy, setOffBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  async function load() {
+  async function loadLeaves() {
     try {
       setRecords(await api.allLeaves(new Date().getFullYear(), ""));
       setPendingHr(await api.pendingHr());
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  async function loadActive() {
+    try {
+      setActiveList(await api.employees("active"));
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  async function loadEmployees(status: EmpStatus) {
+    try {
+      setEmployees(await api.employees(status));
     } catch (err) {
       setError((err as Error).message);
     }
@@ -55,15 +81,21 @@ export default function HrDashboardPage() {
     if (!current) return;
     setSession(current);
     if (current.role === "HR") {
-      api.employees("active").then((a) => setHeadcount(a.length)).catch((e) => setError(e.message));
-      load();
+      loadLeaves();
+      loadActive();
+      api
+        .reasons()
+        .then((all) => setOffReasons(all.filter((r) => r.kind === "OFFBOARD").map((r) => r.label)))
+        .catch((e) => setError(e.message));
     }
   }, []);
-    useEffect(() => {
-    if (session?.role === "HR" || session?.role === "ADMIN") {
-      api.employees(empStatus).then(setEmployees).catch((e) => setError(e.message));
+
+  useEffect(() => {
+    if (session?.role === "HR") {
+      loadEmployees(empStatus);
     }
   }, [session, empStatus]);
+
   async function decide(leave: Leave, action: "approve" | "reject", reason: string) {
     setError("");
     setMessage("");
@@ -73,9 +105,41 @@ export default function HrDashboardPage() {
       setMessage(
         `${action === "approve" ? "Approved" : "Rejected"}: ${leave.employeeName}, ${leave.leaveType}.`
       );
-      await load();
+      await loadLeaves();
     } catch (err) {
       setError((err as Error).message);
+    }
+  }
+
+  function openOffboard() {
+    setOffForm({ employeeId: "", date: todayIso(), reason: "" });
+    setOffOpen(true);
+    setError("");
+    setMessage("");
+  }
+
+  async function submitOffboard(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const person = activeList.find((p) => String(p.id) === offForm.employeeId);
+    if (!person) return;
+    if (
+      !window.confirm(
+        `Offboard ${person.name} (${person.employeeCode})? They will no longer be able to sign in.`
+      )
+    ) {
+      return;
+    }
+    setOffBusy(true);
+    setError("");
+    try {
+      await api.offboard(person.id, offForm.date, offForm.reason);
+      setMessage(`${person.name} is now inactive.`);
+      setOffOpen(false);
+      await Promise.all([loadActive(), loadEmployees(empStatus), loadLeaves()]);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setOffBusy(false);
     }
   }
 
@@ -103,22 +167,25 @@ export default function HrDashboardPage() {
   const pending = pendingHr;
   const approved = records.filter((r) => r.status === "APPROVED");
   const onLeaveToday = approved.filter((r) => r.fromDate <= today && r.toDate >= today);
+  const offboardable = activeList.filter(
+    (p) => p.role !== "HR" && p.role !== "ADMIN" && p.id !== session.employeeId
+  );
 
   const cards: { key: View; label: string; value: number; style: string }[] = [
-        { key: "employees", label: "All employees", value: headcount, style: "bg-sky-50 text-sky-700" },
+    { key: "employees", label: "All employees", value: activeList.length, style: "bg-sky-50 text-sky-700" },
     { key: "pending", label: "Waiting for approval", value: pending.length, style: "bg-amber-50 text-amber-700" },
     { key: "approved", label: "Approved this year", value: approved.length, style: "bg-emerald-50 text-emerald-700" },
     { key: "today", label: "On leave today", value: onLeaveToday.length, style: "bg-violet-50 text-violet-700" },
   ];
 
   const titles: Record<View, string> = {
-    employees: `All employees (${employees.length})`,
+    employees: "Employees",
     pending: `Waiting for approval (${pending.length})`,
     approved: `Approved this year (${approved.length})`,
     today: `On leave today (${onLeaveToday.length})`,
   };
   const emptyText: Record<View, string> = {
-    employees: "No employees found.",
+    employees: "No employees in this list.",
     pending: "You are all caught up. No requests are waiting for approval.",
     approved: "No approved leave this year yet.",
     today: "Nobody is on leave today.",
@@ -127,15 +194,12 @@ export default function HrDashboardPage() {
 
   return (
     <div className="space-y-8">
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-sky-50 p-6">
-        <div>
-          <div className="text-sm font-semibold text-sky-700">HR workspace</div>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight">HR Dashboard</h1>
-          <p className="mt-1 text-muted">
-            See every employee&apos;s leave, approve requests and import past records.
-          </p>
-        </div>
-        
+      <section className="rounded-xl bg-sky-50 p-6">
+        <div className="text-sm font-semibold text-sky-700">HR workspace</div>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight">HR Dashboard</h1>
+        <p className="mt-1 text-muted">
+          See every employee&apos;s leave, approve requests and offboard employees.
+        </p>
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -164,7 +228,7 @@ export default function HrDashboardPage() {
       <section id="details" className="scroll-mt-6 space-y-3">
         <h2 className="text-lg font-semibold">{titles[view]}</h2>
 
-               {view === "employees" ? (
+        {view === "employees" ? (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-3">
               <label htmlFor="empStatus" className="text-sm text-muted">
@@ -174,22 +238,24 @@ export default function HrDashboardPage() {
                 id="empStatus"
                 className="rounded-lg border border-line bg-surface px-3 py-2 text-sm"
                 value={empStatus}
-                onChange={(e) => setEmpStatus(e.target.value as "active" | "offboarded" | "all")}
+                onChange={(e) => setEmpStatus(e.target.value as EmpStatus)}
               >
                 <option value="active">Current employees</option>
-                <option value="offboarded">Offboarded employees</option>
+                <option value="offboarded">Inactive employees</option>
                 <option value="all">All employees</option>
               </select>
               <span className="text-sm text-muted">{employees.length} shown</span>
+              
             </div>
+
 
             {employees.length === 0 ? (
               <p className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">
-                No employees in this list.
+                {emptyText.employees}
               </p>
             ) : (
               <div className="overflow-x-auto rounded-xl border border-line bg-surface">
-                <table className="w-full min-w-[56rem] text-left text-sm">
+                <table className="w-full min-w-[48rem] text-left text-sm">
                   <thead className="border-b border-line text-muted">
                     <tr>
                       <th className="p-3 font-medium">Employee</th>
@@ -197,17 +263,13 @@ export default function HrDashboardPage() {
                       <th className="p-3 font-medium">Onboarded</th>
                       <th className="p-3 font-medium">Last working day</th>
                       <th className="p-3 font-medium">Status</th>
-                      <th className="p-3 font-medium">Remarks</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
                     {employees.map((e) => (
                       <tr key={e.id} className="hover:bg-bg">
                         <td className="p-3">
-                          <Link
-                            href={`/hr/employee?id=${e.id}`}
-                            className="flex items-center gap-3"
-                          >
+                          <Link href={`/hr/employee?id=${e.id}`} className="flex items-center gap-3">
                             <Avatar name={e.name} />
                             <span>
                               <span className="block font-semibold text-sky-700 hover:underline">
@@ -219,11 +281,9 @@ export default function HrDashboardPage() {
                             </span>
                           </Link>
                         </td>
-                        <td className="p-3">
-                          {e.employeeType.charAt(0) + e.employeeType.slice(1).toLowerCase()}
-                        </td>
+                        <td className="p-3">{typeLabel(e.employeeType)}</td>
                         <td className="p-3">{e.joiningDate}</td>
-                                                <td className="p-3">
+                        <td className="p-3">
                           {e.lastWorkingDate ?? "-"}
                           {e.offboardReason && (
                             <div className="text-xs text-muted">{e.offboardReason}</div>
@@ -237,24 +297,8 @@ export default function HrDashboardPage() {
                                 : "bg-rejected-bg text-rejected"
                             }`}
                           >
-                            {e.active ? "Active" : "Offboarded"}
+                            {e.active ? "Active" : "Inactive"}
                           </span>
-                        </td>
-                        <td className="p-3">
-                          {e.remarks.length === 0 ? (
-                            <span className="text-muted">-</span>
-                          ) : (
-                            <div className="flex flex-wrap gap-1">
-                              {e.remarks.map((r) => (
-                                <span
-                                  key={r.id}
-                                  className="rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700"
-                                >
-                                  {r.label}
-                                </span>
-                              ))}
-                            </div>
-                          )}
                         </td>
                       </tr>
                     ))}
@@ -263,7 +307,7 @@ export default function HrDashboardPage() {
               </div>
             )}
           </div>
-          ) : list.length === 0 ? (
+        ) : list.length === 0 ? (
           <p className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">
             {emptyText[view]}
           </p>
@@ -288,7 +332,7 @@ export default function HrDashboardPage() {
                   {formatRange(l.fromDate, l.toDate)} ({l.days} {l.days === 1 ? "day" : "days"})
                 </div>
                 {l.reason && <div className="mt-1 text-sm">{l.reason}</div>}
-                                {l.managerReason && (
+                {l.managerReason && (
                   <div className="mt-1 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-700">
                     Manager&apos;s reason for approving: {l.managerReason}
                   </div>
