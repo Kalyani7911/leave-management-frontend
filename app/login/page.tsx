@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { api, saveSession } from "@/lib/api";
 
 const field = "w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm";
@@ -111,6 +112,11 @@ export default function LoginPage() {
         >
           {sending ? "Signing in..." : "Sign in"}
         </button>
+              <p className="text-center text-sm">
+          <Link href="/forgot-password" className="font-medium text-brand hover:underline">
+            Forgot your password?
+          </Link>
+        </p>
       </form>
 
       <section className="rounded-xl border border-dashed border-line p-5">

@@ -24,7 +24,7 @@ export default function Header() {
   useEffect(() => {
     const current = getSession();
     setSession(current);
-    if (!current && pathname !== "/login") {
+    if (!current && pathname !== "/login" && pathname !== "/forgot-password") {
       router.replace("/login");
     }
   }, [pathname, router]);

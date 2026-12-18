@@ -127,6 +127,16 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
+    resetPassword: (data: {
+    employeeCode: string;
+    email: string;
+    
+    newPassword: string;
+  }) =>
+    request<{ message: string }>("/api/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
   login: (employeeCode: string, password: string) =>
     request<Session>("/api/auth/login", {
       method: "POST",
